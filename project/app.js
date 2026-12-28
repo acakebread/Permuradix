@@ -25,7 +25,7 @@ const modes = {
   }
 };
 
-let mode, config, space, current, id, selected, palette;
+let mode, config, space, cakebread, dictionary, current, id, selected, palette;
 let solution, timer, batchStarted = false;
 const proofCache = new Map();
 
@@ -55,13 +55,23 @@ function chooseMode(name) {
   $("solve").hidden = mode !== "puzzle";
   $("facts").hidden = mode === "puzzle";
   $("mapping").hidden = mode !== "explorer";
+  $("order").hidden = mode === "puzzle";
   $("comparison").hidden = mode === "explorer";
   prepare(config.initial, config.preset, config.saved);
   if (mode === "puzzle" && !batchStarted) buildTable();
 }
 
+function selectOrder(useDictionary) {
+  config.dictionary = useDictionary;
+  space = useDictionary ? dictionary : cakebread;
+  $("cakebreadOrder").setAttribute("aria-pressed", !useDictionary);
+  $("dictionaryOrder").setAttribute("aria-pressed", useDictionary);
+}
+
 function prepare(text, preset, saved) {
-  space = new Permuradix(text);
+  cakebread = new Permuradix(text);
+  dictionary = new DictionaryOrder(text);
+  selectOrder(config.dictionary === true);
   config.initial = text;
   config.preset = preset;
   palette = new Map([...new Set(text)].sort().map((key, i) => [key, i % 6]));
@@ -233,10 +243,12 @@ function prepareProof(text) {
     const key = [...text].sort().join("");
     if (!proofCache.has(key)) {
       const seen = new Set(), hart = new Set();
+      if (dictionary.size !== cakebread.size) throw new Error("Different inventory sizes");
       for (let n = 0n; n < space.size; n++) {
-        const seq = space.unrank(n);
-        const other = space.hartRank(seq);
-        if (space.rank(seq) !== n || seen.has(seq) || other < 0n || other >= space.size || hart.has(other)) {
+        const seq = cakebread.unrank(n);
+        const other = cakebread.hartRank(seq);
+        if (cakebread.rank(seq) !== n || dictionary.unrank(dictionary.rank(seq)) !== seq ||
+            seen.has(seq) || other < 0n || other >= space.size || hart.has(other)) {
           throw new Error("Mapping is not one-to-one");
         }
         seen.add(seq);
@@ -264,7 +276,8 @@ function renderMap() {
     label.textContent = "ID " + n;
     const other = document.createElement("span");
     other.className = "hart";
-    other.textContent = "Hart " + space.hartRank(text);
+    const alt = config.dictionary ? "Cakebread " + cakebread.rank(text) : "Dictionary " + dictionary.rank(text);
+    other.append(alt, document.createElement("br"), "Hart " + cakebread.hartRank(text));
     const word = document.createElement("strong");
     word.textContent = text;
     button.append(space.length <= 6 ? miniature(text) : word, label, other);
@@ -365,6 +378,8 @@ $("customForm").onsubmit = event => {
 for (const button of document.querySelectorAll("nav button")) button.onclick = () => chooseMode(button.dataset.mode);
 for (const button of document.querySelectorAll(".dismiss")) button.onclick = () => button.closest("dialog").close();
 $("learn").onclick = () => $("about").showModal();
+$("cakebreadOrder").onclick = () => { selectOrder(false); setBoard(current); };
+$("dictionaryOrder").onclick = () => { selectOrder(true); setBoard(current); };
 $("step").onclick = step;
 $("auto").onclick = () => {
   if (timer) return stopPlayback();

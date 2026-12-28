@@ -19,17 +19,20 @@ try
         Check();
         return 0;
     }
-    if (args is ["rank", _] or ["unrank", _, _])
+    if (args is ["rank" or "lexrank", _] or ["unrank" or "lexunrank", _, _])
     {
         var items = Symbols(args[1]);
         var space = new PermutationSpace(items);
-        var id = args[0] == "rank" ? space.Rank(items) : BigInteger.Parse(args[2]);
-        space.Unrank(id, items);
+        bool dictionary = args[0] is "lexrank" or "lexunrank";
+        var id = args.Length == 3 ? BigInteger.Parse(args[2])
+            : dictionary ? space.RankDictionary(items) : space.Rank(items);
+        if (dictionary) space.UnrankDictionary(id, items);
+        else space.Unrank(id, items);
         Console.WriteLine(string.Concat(items.Select(char.ConvertFromUtf32)));
         Console.WriteLine($"ID {id} of 0..{space.Size - 1} ({space.Bits} bits)");
         return 0;
     }
-    Console.Error.WriteLine("Usage: Permuradix rank SEQUENCE | unrank INVENTORY ID | audit INVENTORY | check | bench");
+    Console.Error.WriteLine("Usage: Permuradix [lex]rank SEQUENCE | [lex]unrank INVENTORY ID | audit INVENTORY | check | bench");
     return 2;
 }
 catch (Exception error) when (error is ArgumentException or FormatException)
@@ -55,13 +58,17 @@ static void Check()
         space.Unrank(id, copy);
         if (id != BigInteger.Parse(expected) || !copy.SequenceEqual(original))
             throw new InvalidOperationException("Fixture failed.");
+        if (original.Length == 64 && space.RankDictionary(original) !=
+            BigInteger.Parse("4610844211644381023620362946112015648756148"))
+            throw new InvalidOperationException("Dictionary chess fixture failed.");
     }
 
     int[] figure4 = [0, 2, 1, 2]; // green, red, blue, red (red first, then blue)
     var colours = new PermutationSpace(figure4);
     if (colours.HartRank(figure4, false) != 10 || colours.Rank(figure4) != 2)
         throw new InvalidOperationException("Paper example mismatch.");
-    foreach (string text in new[] { "", "XXXX", "AABB", "AABC", "BANANA", "MISSISSIPPI",
+    foreach (string text in new[] { "", "XXXX", "AABB", "AABC", "ABCD", "BANANA", "MISSISSIPPI",
         new string('A', 63) + "B", new string('B', 63) + "A", "AAABBBCCCDDD" })
         Audit.Run(Symbols(text));
+    Audit.CheckWide();
 }

@@ -1,5 +1,7 @@
 # What is faster, and why?
 
+These are the original v0.1 measurements. See [v0.2 decoding](Decoding.md) for the new benchmark. The current program adds dictionary order, packs Cakebread digits together and retains the earlier decoder as the Scan column. To repeat the exact original experiment, use the v0.1.0 tag.
+
 **The original C# prototype is slower in both directions.** Its mathematical shortcut is useful for encoding sparse symbols. The prepared version keeps the same IDs and removes repeated grouping, factorials, filtered arrays and list insertions. The shortcut also works with Hart’s numbering. There is no general winner for speed or simplicity.
 
 ## A fair comparison of the formulas

@@ -63,6 +63,10 @@ p { color: var(--muted); line-height: 1.55; }
 .left, .right, .encoder, .stage { display: flex; flex-direction: column; min-width: 0; }
 .right { gap: 20px; }
 .encoder, .stage { flex: 1; }
+#order { display: flex; margin-top: 16px; background: #eff3f9; border-radius: 10px; padding: 4px; }
+#order button { flex: 1; padding: 7px 4px; border-radius: 7px; color: var(--muted); font-size: 14px; }
+#order [aria-pressed=true] { color: var(--blue); background: #fff; box-shadow: 0 1px 4px #192c5720; }
+#order button:hover { color: var(--blue); }
 .stage { align-items: center; justify-content: center; padding: 37px 0 26px; }
 #board {
   display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); position: relative;

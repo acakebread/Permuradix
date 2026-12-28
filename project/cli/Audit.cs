@@ -4,6 +4,47 @@ using System.Numerics;
 // lexicographic permutation skips repeated arrangements automatically.
 internal static class Audit
 {
+    // Exercise large ranks, sparse subsets, machine-word boundaries and
+    // repeated symbols without constructing the full permutation space.
+    public static void CheckWide()
+    {
+        var random = new Random(497);
+        int tests = 0;
+        for (int n = 3; n <= 64; n++)
+        foreach (int kinds in new[] { 2, 3, 7, 13, n - 1, n })
+        {
+            var items = Enumerable.Range(0, n).Select(i => 13 * (i % kinds) - 31).ToArray();
+            var space = new PermutationSpace(items);
+            var copy = new int[n];
+            for (int iteration = 0; iteration < 12; iteration++)
+            {
+                if (iteration == 0) Array.Sort(items);
+                else if (iteration == 1) Array.Reverse(items);
+                else random.Shuffle(items);
+                var original = space.Rank(items);
+                space.UnrankByScan(original, copy);
+                CheckInverse(items, copy);
+                space.Unrank(original, copy);
+                CheckInverse(items, copy);
+                var lex = space.RankDictionary(items);
+                space.UnrankDictionary(lex, copy);
+                CheckInverse(items, copy);
+                if (iteration == 0 && (!lex.IsZero || !original.IsZero) ||
+                    iteration == 1 && (lex != space.Size - 1 || original != space.Size - 1))
+                    throw new InvalidOperationException("Incorrect endpoints.");
+                if (Next(copy))
+                {
+                    if (space.RankDictionary(copy) != lex + 1) throw new InvalidOperationException("Wrong successor.");
+                    var successor = new int[n];
+                    space.UnrankDictionary(lex + 1, successor);
+                    CheckInverse(copy, successor);
+                }
+                tests++;
+            }
+        }
+        Console.WriteLine($"Verified {tests:N0} additional cases through 64 slots, including dictionary successors.");
+    }
+
     public static void Run(int[] items)
     {
         Array.Sort(items);
@@ -18,14 +59,20 @@ internal static class Audit
         int[] copy = new int[items.Length];
         int count = 0;
         Console.WriteLine($"Inventory {Text(items)}  |  {expected:N0} arrangements");
-        if (expected <= 24) Console.WriteLine("Arrangement        Permuradix     Hart");
+        if (expected <= 24) Console.WriteLine("Arrangement        Cakebread     Hart   Dictionary");
         do
         {
             BigInteger p = space.Rank(items);
             BigInteger h = space.HartRank(items, false);
             Record(pr, p, "Permuradix");
             Record(hart, h, "Hart");
-            if (expected <= 24) Console.WriteLine($"{Text(items),-18} {p,10} {h,8}");
+            if (space.RankDictionary(items) != count)
+                throw new InvalidOperationException($"Wrong dictionary rank at {count}.");
+            space.UnrankDictionary(count, copy);
+            CheckInverse(items, copy);
+            if (expected <= 24) Console.WriteLine($"{Text(items),-18} {p,10} {h,8} {count,12}");
+            space.UnrankByScan(p, copy);
+            CheckInverse(items, copy);
             space.Unrank(p, copy);
             CheckInverse(items, copy);
             space.HartUnrank(h, copy, false);
@@ -38,7 +85,7 @@ internal static class Audit
 
         if (count != expected || pr.Contains(false) || hart.Contains(false))
             throw new InvalidOperationException("Missing IDs.");
-        Console.WriteLine($"Both cover 0..{count - 1} once. No gaps, collisions, out-of-range IDs or inverse errors.");
+        Console.WriteLine($"All three cover 0..{count - 1} once. Dictionary order and inverses verified.");
     }
 
     private static void Record(bool[] seen, BigInteger id, string name)

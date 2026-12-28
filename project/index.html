@@ -73,6 +73,10 @@
             <h2><label for="rank">Permutation ID</label></h2>
             <span id="verified" class="pill"><svg><use href="#verified"/></svg>Round trip verified</span>
           </div>
+          <div id="order" role="group" aria-label="ID order">
+            <button id="cakebreadOrder" aria-pressed="true">Cakebread</button>
+            <button id="dictionaryOrder" aria-pressed="false">Dictionary</button>
+          </div>
           <div class="rankRow">
             <button class="outline square" id="back" aria-label="Previous ID" title="Previous ID"><svg><use href="#prev"/></svg></button>
             <div id="idWell">
@@ -118,7 +122,13 @@
   </dialog>
   <dialog id="about">
     <div class="heading"><h2>How it works</h2><button class="bare square dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
-    <h3>Why the IDs have no gaps</h3>
+    <h3>Two ways to number the same arrangements</h3>
+    <p>Switching order keeps the arrangement and changes its ID. With AABC, BACA is Cakebread ID 5 and dictionary ID 7. Save the order and inventory with any ID you plan to decode later.</p>
+    <h3>Dictionary order</h3>
+    <p>All arrangements starting with A come first, then those starting with B, then C. Each group’s share matches the fraction of that letter in the bag. For AABC the 12 IDs split into six, three and three.</p>
+    <div class="example">AABC · ID 7<br>⌊7 × 4 ÷ 12⌋ = 2 → B<br>Remove B and skip 6 earlier IDs.<br>AAC · ID 1 → ACA<br>Result → BACA</div>
+    <p>The decoder selects one letter at a time from the remaining sorted copies. Dictionary neighbours can differ in several places.</p>
+    <h3>Cakebread order</h3>
     <p>With AABB, pick the two slots for B. The other two must be A. There are exactly six choices. Your ID counts how many choices come before yours, starting at zero.</p>
     <p>For a larger alphabet, pick slots for the highest symbol, then pick slots for the next symbol from those remaining. Each choice is a digit with its own base. The last symbol has only one possible placement.</p>
     <div class="example">AAABBBCCCDDD<br>220 × 84 × 20 = 369,600 layouts<br>ID = (D × 84 + C) × 20 + B</div>
@@ -128,7 +138,7 @@
     <h3>What the demos test</h3>
     <p>The explorer checks the selected arrangement in both directions. The tile puzzle works backwards from the target, visiting each layout once to store the fewest swaps. The chessboard indexes unrestricted placements of the selected pieces, including empty squares.</p>
     <h3>Why Hart’s numbers differ</h3>
-    <p>The second number under each arrangement uses <a href="https://bsg.byu.edu/docs/papers/enum3.pdf#page=3" target="_blank" rel="noopener">Hart, Nelson &amp; Forcade, §3.1–3.2</a>. Both versions choose the highest symbol’s slots first. Hart puts occupied slots first and makes this choice the least significant digit. Permuradix puts empty slots first and makes it the most significant. Both fill the same range. The explorer checks both sets of IDs exhaustively for up to 5,000 arrangements.</p>
+    <p>The Hart number uses <a href="https://bsg.byu.edu/docs/papers/enum3.pdf#page=3" target="_blank" rel="noopener">Hart, Nelson &amp; Forcade, §3.1–3.2</a>. Both versions choose the highest symbol’s slots first. Hart puts occupied slots first and makes this choice the least significant digit. Cakebread puts empty slots first and makes it the most significant. Reversing both conventions reproduces the Cakebread IDs. The explorer checks all three sets of IDs for up to 5,000 arrangements.</p>
   </dialog>
 </body>
 </html>

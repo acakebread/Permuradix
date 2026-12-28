@@ -1,12 +1,18 @@
-# Permuradix 0.1.0
+# Permuradix 0.2.0
 
 Open [project/index.html](project/index.html) in a modern browser. The page runs offline with no installation or server. Start with [the one-page algorithm and proof](Permuradix.md).
+
+**Two orderings are available.** Cakebread preserves all 0.1 IDs and groups positions of the highest symbols. Dictionary groups arrangements by their leading characters, like words in a dictionary. In the explorer, choose AABC, enter Cakebread ID 5 and switch to Dictionary. BACA stays on screen and the ID becomes 7. Store the order along with the inventory to interpret an ID correctly. The puzzle keeps the original numbering.
+
+Read [Decoding without a full scan](Decoding.md) for the two inverse algorithms, limits and timings.
 
 ## Is there an advantage?
 
 **Permuradix is optimal for the number of IDs.** For known symbol counts, it uses every integer from 0 through N−1 exactly once. Ordinary Lehmer coding of four individually labelled objects gives 24 ranks. With two identical As and two identical Bs only six arrangements matter, so Permuradix uses six ranks.
 
 [Hart, Nelson and Forcade (2012), page 103, equation (3) and §§3.1–3.2](https://bsg.byu.edu/docs/papers/enum3.pdf#page=3) also achieve the minimum. Both methods choose slots for one symbol at a time. Their digit order and place values can differ. The article also discusses crystal structures and symmetry. Its ranking step alone is short.
+
+Grouping all placements of a particular piece into contiguous blocks depends on which digit is most significant. Hart’s digits can use the same significance. Complementing each digit as well gives the exact Cakebread numbering for the same symbol priority.
 
 **The useful difference is where the encoder does work.** Imagine placing four Bs among 60 As. Once the B positions are available, Permuradix adds four terms. The published formula adds a term at each A before the last B, up to 60 terms. Reverse those frequencies and the advantage can reverse too. With the original chess order, the 32 empty squares are left until last, so the prepared encoder needs just 32 terms across all piece types. Reading the input and combining the digits still costs time.
 
@@ -34,9 +40,11 @@ dotnet build project/cli -c Release
 $exe = '.\project\cli\bin\Release\net8.0\Permuradix.exe'
 & $exe rank BACA
 & $exe unrank AABC 5
+& $exe lexrank BACA
+& $exe lexunrank AABC 7
 & $exe audit AABB
 & $exe check
 & $exe bench
 ```
 
-`audit` enumerates inventories with up to one million arrangements and prints both ID columns for at most 24. `check` runs the built-in suite. `bench` times the prepared codecs. The main implementations are [PermutationSpace.cs](project/cli/PermutationSpace.cs) and [permuradix.js](project/permuradix.js).
+`audit` enumerates inventories with up to one million arrangements and prints three ID columns for at most 24. `check` runs the built-in suite. `bench` times the prepared codecs. The main implementations are [PermutationSpace.cs](project/cli/PermutationSpace.cs), [DictionaryOrder.cs](project/cli/DictionaryOrder.cs) and [permuradix.js](project/permuradix.js).

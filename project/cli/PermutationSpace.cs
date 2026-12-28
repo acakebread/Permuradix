@@ -7,7 +7,11 @@ public sealed partial class PermutationSpace
     private static readonly ulong[,] Choose = BuildPascalTriangle();
     private readonly Dictionary<int, int> indices = new();
     private readonly Group[] groups;
+    private readonly ulong[] blocks;
+    private readonly byte[] owner;
     private readonly record struct Group(int Value, int Count, ulong Radix);
+    private readonly record struct Chunk(int First, int Last, ulong Radix);
+    private readonly Chunk[] chunks;
 
     public int Length { get; }
     public BigInteger Size { get; }
@@ -21,17 +25,36 @@ public sealed partial class PermutationSpace
         foreach (int value in inventory) counts[value] = counts.GetValueOrDefault(value) + 1;
 
         groups = new Group[counts.Count];
+        blocks = new ulong[counts.Count];
+        owner = new byte[Length];
         int slots = 0;
         Size = 1;
         foreach (var (value, count) in counts)
         {
-            slots += count;
-            ulong radix = Choose[slots, count];
             int index = indices.Count;
             indices.Add(value, index);
+            // One bit per physical copy in the sorted inventory.
+            blocks[index] = (ulong.MaxValue >> (64 - count)) << slots;
+            owner.AsSpan(slots, count).Fill((byte)index);
+            slots += count;
+            ulong radix = Choose[slots, count];
             groups[index] = new(value, count, radix);
             Size *= radix;
         }
+
+        // Pack consecutive digits together so only chunk boundaries
+        // require BigInteger operations. Group 0 has no digit.
+        var packed = new List<Chunk>();
+        for (int first = 1; first < groups.Length;)
+        {
+            int last = first;
+            ulong product = groups[first].Radix;
+            while (last + 1 < groups.Length && product <= ulong.MaxValue / groups[last + 1].Radix)
+                product *= groups[++last].Radix;
+            packed.Add(new(first, last, product));
+            first = last + 1;
+        }
+        chunks = packed.ToArray();
     }
 
     public BigInteger Rank(ReadOnlySpan<int> sequence)
@@ -40,11 +63,17 @@ public sealed partial class PermutationSpace
         FillMasks(sequence, masks);
         BigInteger id = 0;
         ulong available = AllSlots;
-        for (int i = groups.Length - 1; i > 0; i--)
+        for (int j = chunks.Length - 1; j >= 0; j--)
         {
-            ulong mask = masks[i];
-            id = id * groups[i].Radix + SubsetRank(mask, available);
-            available &= ~mask;
+            var chunk = chunks[j];
+            ulong value = 0;
+            for (int i = chunk.Last; i >= chunk.First; i--)
+            {
+                ulong mask = masks[i];
+                value = value * groups[i].Radix + SubsetRank(mask, available);
+                available &= ~mask;
+            }
+            id = j == chunks.Length - 1 ? value : id * chunk.Radix + value;
         }
         return id;
     }
@@ -85,36 +114,66 @@ public sealed partial class PermutationSpace
         if (id < 0 || id >= Size) throw new ArgumentOutOfRangeException(nameof(id));
         if (output.Length != Length) throw new ArgumentException("Wrong output length.");
         Span<ulong> digits = stackalloc ulong[groups.Length];
+        SplitDigits(id, digits);
+        PlaceDigits(digits, output);
+    }
+
+    private void SplitDigits(BigInteger id, Span<ulong> digits)
+    {
+        for (int j = 0; j < chunks.Length; j++)
+        {
+            var chunk = chunks[j];
+            BigInteger remainder = id;
+            if (j + 1 < chunks.Length)
+                id = BigInteger.DivRem(id, chunk.Radix, out remainder);
+            ulong value = (ulong)remainder;
+            for (int i = chunk.First; i < chunk.Last; i++)
+                (value, digits[i]) = ulong.DivRem(value, groups[i].Radix);
+            digits[chunk.Last] = value;
+        }
+    }
+
+    // The v0.1 decoder remains a baseline for tests and timings.
+    internal void UnrankByScan(BigInteger id, Span<int> output)
+    {
+        if (id < 0 || id >= Size) throw new ArgumentOutOfRangeException(nameof(id));
+        if (output.Length != Length) throw new ArgumentException("Wrong output length.");
+        Span<ulong> digits = stackalloc ulong[groups.Length];
         for (int i = 1; i < groups.Length; i++)
         {
             id = BigInteger.DivRem(id, groups[i].Radix, out var digit);
             digits[i] = (ulong)digit;
         }
 
-        PlaceDigits(digits, output);
+        PlaceDigitsByScan(digits, output);
     }
 
-    private void PlaceDigits(ReadOnlySpan<ulong> digits, Span<int> output)
+    private void PlaceDigitsByScan(ReadOnlySpan<ulong> digits, Span<int> output)
     {
         if (Length == 0) return;
         output.Fill(groups[0].Value);
         ulong available = AllSlots;
         for (int i = groups.Length - 1; i > 0; i--)
         {
-            ulong digit = digits[i];
-            int left = groups[i].Count;
-            int after = BitOperations.PopCount(available);
-            for (ulong slots = available; left > 0; slots &= slots - 1)
-            {
-                ulong skip = Choose[--after, left];
-                if (digit < skip) continue;
-                digit -= skip;
-                int position = BitOperations.TrailingZeroCount(slots);
-                output[position] = groups[i].Value;
-                available &= ~(1UL << position);
-                left--;
-            }
+            available = ScanGroup(available, groups[i], digits[i], output);
         }
+    }
+
+    private static ulong ScanGroup(ulong available, Group group, ulong digit, Span<int> output)
+    {
+        int left = group.Count;
+        int after = BitOperations.PopCount(available);
+        for (ulong slots = available; left > 0; slots &= slots - 1)
+        {
+            ulong skip = Choose[--after, left];
+            if (digit < skip) continue;
+            digit -= skip;
+            int position = BitOperations.TrailingZeroCount(slots);
+            output[position] = group.Value;
+            available &= ~(1UL << position);
+            left--;
+        }
+        return available;
     }
 
     private static ulong[,] BuildPascalTriangle()
