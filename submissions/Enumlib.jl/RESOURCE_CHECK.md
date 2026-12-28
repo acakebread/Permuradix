@@ -2,27 +2,45 @@
 
 Andrew Cakebread · [Permuradix on GitHub](https://github.com/acakebread/Permuradix) · [Massive Hadron](https://massivehadron.com) · [acakebread@massivehadron.com](mailto:acakebread@massivehadron.com)
 
-**Eight FCC jobs returned 147,371 structures in 708 ms, down from 5,969 ms.** Both changes together cut elapsed time by **88.1%** against upstream. The resource-check change alone took the [PR #6](https://github.com/glwhart/Enumlib.jl/pull/6) batch from 3,609 ms to 708 ms, a further **5.10×**. The local follow-up is available as [a Git bundle](resource-check-v1.bundle) based on the submitted codec.
+**Eight FCC jobs returned 147,371 structures in 708 ms, down from 5,969 ms.** Both changes together cut elapsed time by **88.1%** against upstream. [PR #7](https://github.com/glwhart/Enumlib.jl/pull/7) took 3,162 ms by itself (1.89×). Adding it to [PR #6](https://github.com/glwhart/Enumlib.jl/pull/6) took the batch from 3,609 ms to 708 ms, a further **5.10×**.
 
 The largest job produced **75,498 structures in 310 ms** with both changes, compared with 1,196 ms on PR #6 and 2,627 ms upstream. Binary volumes 12 and 16 both exceeded 12× against upstream. The smallest case took about 2 ms, so its ratio is sensitive to small timing variations.
+
+## Live demo
+
+Open [fcc.html](fcc.html) locally for the recorded results. The [submitted runner](https://github.com/acakebread/Enumlib.jl/tree/70b15cde820acbf7765862a5127fe02b9633d454/bench/speedups/fcc) starts a new browser report, checks output order and exports CSV. Use a clean checkout of the PR with Julia and Git installed.
+
+```sh
+git clone --branch faster-fixed-counts https://github.com/acakebread/Enumlib.jl.git Enumlib-demo
+cd Enumlib-demo
+git checkout --detach 70b15cde820acbf7765862a5127fe02b9633d454
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+julia --project=. bench/speedups/fcc/run.jl --quick
+git fetch https://github.com/glwhart/Enumlib.jl.git refs/pull/6/head
+julia --project=. bench/speedups/fcc/run.jl --all
+```
+
+The quick run measures PR #7 alone against upstream for binary volumes 12 and 16. The full run adds the codec-only and combined versions and measures five rounds across all eight cases. The two **12.6×** results refer to the combined version.
+
+The [v2 bundle](resource-check-v2.bundle) contains both independent review snapshots and requires upstream `9d40342`. Its SHA-256 is `1915B536ECA4C83E5B573780BCCE28880817ADB97344A1AF2631060160DFD2E3`. The v1 bundle and reproduction steps below preserve the original combined experiment. The standalone branch passed 291 targeted assertions. [The submitted text](PR7_BODY.md) describes both sets of tests.
 
 ## Full enumeration
 
 All timings below are milliseconds. Every call used `enumerate_structures` with automatic algorithm selection, the default memory budget and the resource check enabled. Each job specified an equal fraction of each species on a face-centred cubic lattice. Checksums cover the supercell ID, orbit size and every site label in output order.
 
-| Species / volume | Structures | Upstream | PR #6 | Both changes | vs upstream | vs PR #6 |
-|---|---:|---:|---:|---:|---:|---:|
-| 2 / 4 | 5 | 3.172 | 3.277 | 1.907 | 1.66× | 1.72× |
-| 2 / 8 | 94 | 56.129 | 54.638 | 8.716 | 6.44× | 6.27× |
-| 2 / 12 | 1,552 | 283.674 | 254.098 | 22.494 | 12.61× | 11.30× |
-| 2 / 14 | 3,610 | 190.484 | 137.735 | 19.761 | 9.64× | 6.97× |
-| 2 / 16 | 18,425 | 1613.457 | 1217.899 | 128.033 | 12.60× | 9.51× |
-| 2 / 18 | 75,498 | 2627.359 | 1196.080 | 309.772 | 8.48× | 3.86× |
-| 3 / 9 | 1,061 | 52.895 | 45.931 | 8.352 | 6.33× | 5.50× |
-| 3 / 12 | 47,126 | 1132.601 | 689.946 | 204.903 | 5.53× | 3.37× |
-| **Batch** | **147,371** | 5968.871 | 3608.519 | 707.909 | 8.43× | 5.10× |
+| Species / volume | Structures | Upstream | PR #6 | PR #7 | Both changes | vs upstream | vs PR #6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2 / 4 | 5 | 3.172 | 3.277 | 2.781 | 1.907 | 1.66× | 1.72× |
+| 2 / 8 | 94 | 56.129 | 54.638 | 12.102 | 8.716 | 6.44× | 6.27× |
+| 2 / 12 | 1,552 | 283.674 | 254.098 | 38.574 | 22.494 | 12.61× | 11.30× |
+| 2 / 14 | 3,610 | 190.484 | 137.735 | 50.999 | 19.761 | 9.64× | 6.97× |
+| 2 / 16 | 18,425 | 1613.457 | 1217.899 | 540.053 | 128.033 | 12.60× | 9.51× |
+| 2 / 18 | 75,498 | 2627.359 | 1196.080 | 1861.685 | 309.772 | 8.48× | 3.86× |
+| 3 / 9 | 1,061 | 52.895 | 45.931 | 13.745 | 8.352 | 6.33× | 5.50× |
+| 3 / 12 | 47,126 | 1132.601 | 689.946 | 671.788 | 204.903 | 5.53× | 3.37× |
+| **Batch** | **147,371** | 5968.871 | 3608.519 | 3162.146 | 707.909 | 8.43× | 5.10× |
 
-These are local measurements on Windows, Julia 1.13.5, one Julia thread, CPU target `znver2`, with matching dependency manifests. [The batch script](default_batch.jl) warms each case and times five batches, checking the output after each call outside the timer. The final row is the median of the five batch totals. Individual medians can add up to a different value. The two baseline runs are the [recorded codec comparison](measurements.txt). The follow-up used a separate process with the same script. All eight counts and ordered checksums matched across all three revisions.
+These are local measurements on Windows, Julia 1.13.5, one Julia thread, CPU target `znver2`, with matching dependency manifests. [The batch script](default_batch.jl) warms each case and times five batches, checking the output after each call outside the timer. The final row is the median of the five batch totals. Individual medians can add up to a different value. The two baseline runs are the [recorded codec comparison](measurements.txt). The standalone and combined changes were timed in separate processes with the same script. All eight counts and ordered checksums matched across all four versions. Both speedup columns compare the combined time with the indicated baseline.
 
 ## What was costing the time?
 
@@ -48,7 +66,7 @@ These measurements time `estimate_cost` independently. They compare PR #6 with t
 
 The largest reduction here was **42.53×** for the ternary volume-12 estimate. Its full job ran **5.53×** faster than upstream. The [13.63× codec result](README.md#public-api) times verified ranking and decoding separately. Each ratio describes its own measurement.
 
-## Verification and reproduction
+## Verification and reproduction of the combined experiment
 
 [Raw measurements](resource-check-results.txt) · [Git bundle](resource-check-v1.bundle) · [Enumlib license](LICENSE)
 

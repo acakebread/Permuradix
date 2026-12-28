@@ -2,10 +2,11 @@
 
 Andrew Cakebread · [Permuradix on GitHub](https://github.com/acakebread/Permuradix) · [Massive Hadron](https://massivehadron.com) · [acakebread@massivehadron.com](mailto:acakebread@massivehadron.com)
 
-## Submitted codec and local resource-check follow-up
+## Submitted codec and resource check
 
 - [Enumlib.jl PR #6](https://github.com/glwhart/Enumlib.jl/pull/6) contains the codec work through `3cdb9f0` on `faster-multinomial-codec`. The public API regression was fixed in `5e590f2`. The [v2 measurements](submissions/Enumlib.jl/README.md) show 13.63× throughput for 98,304 verified round trips and 1.65× for eight full FCC jobs.
-- [Resource-check follow-up](submissions/Enumlib.jl/RESOURCE_CHECK.md) is local at `777b98a` on `faster-resource-check`, tagged `submission/enumlib-resource-check-v1` in `C:\GIT\MassiveHadron\_contrib\Enumlib-resource-check`. It builds on v2 and can be reviewed with `git diff 3cdb9f0..777b98a`. The PR branch is unchanged.
+- [Enumlib.jl PR #7](https://github.com/glwhart/Enumlib.jl/pull/7) is independent of #6. The branch `faster-fixed-counts` in `C:\GIT\MassiveHadron\_contrib\Enumlib-fixed-counts` contains the resource-check change `16d789d` and [live browser demo](https://github.com/acakebread/Enumlib.jl/tree/70b15cde820acbf7765862a5127fe02b9633d454/bench/speedups/fcc) `70b15cd`, tagged locally as `submission/enumlib-resource-check-v2`. The standalone patch took 3.162 s (1.89× over upstream) and passed 291 targeted assertions. See the [submission notes](submissions/Enumlib.jl/RESOURCE_CHECK.md).
+- The earlier `777b98a` on `faster-resource-check` remains the combined reference in `C:\GIT\MassiveHadron\_contrib\Enumlib-resource-check`. It includes the source changes from both PRs.
 - With default checks enabled, the same batch took 5.969 s upstream, 3.609 s with v2 and 0.708 s with both changes. That is **5.10× over v2** and **8.43× over upstream**. All eight ordered checksums matched. The full Julia suite passed 13,712 assertions.
 - The new work addresses repeated fixed-composition Pólya counts for uniform sites. Site-specific restrictions keep their own calculation. The unrestricted control showed little change. The [raw runs](submissions/Enumlib.jl/resource-check-results.txt) distinguish time for the estimate alone from time for the full jobs.
 

@@ -41,6 +41,17 @@ Batch median ms 3608.519 samples [3635.436, 3605.47, 3608.519, 3589.689, 3611.65
 (3, 12) (47126, "d5403d9fa5140531") median ms 204.903 samples [204.903, 199.591, 206.453, 208.111, 198.597]
 Batch median ms 707.909 samples [727.689, 707.909, 713.627, 706.493, 706.362]
 
+[default_batch.jl, resource check alone, PR #7, 16d789dafae07341bf7e46ba94264262e74322ef]
+(2, 4) (5, "a3020b694f4931d2") median ms 2.781 samples [10.846, 2.815, 2.212, 2.683, 2.781]
+(2, 8) (94, "b5b5635f3611f6c9") median ms 12.102 samples [11.672, 12.102, 10.251, 12.2, 12.586]
+(2, 12) (1552, "5f7262b490706b39") median ms 38.574 samples [37.442, 38.574, 36.942, 41.672, 84.501]
+(2, 14) (3610, "ce483cd8c2112981") median ms 50.999 samples [53.396, 50.999, 48.574, 53.655, 48.154]
+(2, 16) (18425, "255f9a652898211a") median ms 540.053 samples [499.457, 541.981, 540.053, 567.013, 486.526]
+(2, 18) (75498, "1c9f48419ff84c5e") median ms 1861.685 samples [1863.032, 1884.199, 1811.212, 1861.685, 1791.594]
+(3, 9) (1061, "43240cc06dd0a87") median ms 13.745 samples [14.512, 14.438, 13.745, 11.682, 13.089]
+(3, 12) (47126, "d5403d9fa5140531") median ms 671.788 samples [671.788, 621.853, 696.053, 681.911, 620.049]
+Batch median ms 3162.146 samples [3162.146, 3166.961, 3159.042, 3232.503, 3059.279]
+
 [bench/speedups/fixed_resource_check.jl, codec v2]
 FCC k=2 n=16 count=18425 peak=1475609 algorithm=multinomial partitions=1 median_ms=1273.494 bytes=843454237 samples_ms=[1204.447, 1273.494, 1279.178, 1274.316, 1218.226]
 FCC k=2 n=18 count=75498 peak=6196914 algorithm=multinomial partitions=1 median_ms=1038.355 bytes=730465943 samples_ms=[1064.625, 1091.71, 1038.355, 1011.837, 1038.266]

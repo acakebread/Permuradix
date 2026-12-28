@@ -16,7 +16,9 @@ Read [the matched benchmark](Comparison.md) for the earlier timing comparisons a
 
 **147,371 structures in 0.708 seconds, down from 5.969 seconds.** In eight local fixed-composition FCC jobs, two changes to Enumlib.jl together delivered **8.43× throughput** with default memory checks enabled. Two jobs exceeded 12×. Every job matched the original structure count and ordered output checksum.
 
-[PR #6](https://github.com/glwhart/Enumlib.jl/pull/6) preserves Enumlib’s IDs and speeds up its codec. It achieved **13.63×** on 98,304 verified round trips and **1.65×** on the full batch. A [separate local follow-up](submissions/Enumlib.jl/RESOURCE_CHECK.md) reuses exact symmetry counts during the resource check, taking the full batch from 3.609 seconds to 0.708. See the [measurements and reproduction instructions](submissions/Enumlib.jl/README.md) for both stages.
+[PR #6](https://github.com/glwhart/Enumlib.jl/pull/6) preserves Enumlib’s IDs and speeds up its codec. It achieved **13.63×** on 98,304 verified round trips and **1.65×** on the full batch. [PR #7](https://github.com/glwhart/Enumlib.jl/pull/7) reuses exact symmetry counts during the resource check. It achieved **1.89×** on its own and a further **5.10×** when added to #6. Together they reached **12.61× at binary volume 12** and **12.60× at volume 16**.
+
+Open the [recorded dashboard](submissions/Enumlib.jl/fcc.html) locally or [run the live Julia benchmark](https://github.com/acakebread/Enumlib.jl/tree/70b15cde820acbf7765862a5127fe02b9633d454/bench/speedups/fcc). The [submission notes](submissions/Enumlib.jl/README.md) include both PRs and their measurements.
 
 ## Is there an advantage?
 

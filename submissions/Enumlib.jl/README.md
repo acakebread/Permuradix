@@ -8,9 +8,16 @@ Andrew Cakebread · [Permuradix on GitHub](https://github.com/acakebread/Permura
 |---|---:|---:|---:|
 | Upstream `9d40342` | 5,968.871 ms | 1.00× | — |
 | [Codec v2 · PR #6](https://github.com/glwhart/Enumlib.jl/pull/6) | 3,608.519 ms | 1.65× | 39.5% |
-| [Codec v2 plus local resource-check follow-up](RESOURCE_CHECK.md) | 707.909 ms | 8.43× | 88.1% |
+| [Resource check · PR #7](https://github.com/glwhart/Enumlib.jl/pull/7) | 3,162.146 ms | 1.89× | 47.0% |
+| [Both changes](RESOURCE_CHECK.md) | 707.909 ms | 8.43× | 88.1% |
 
 The [follow-up results and reproduction instructions](RESOURCE_CHECK.md) cover the additional **5.10×** over PR #6. The original PR covers the codec changes below. Both sets of measurements use Julia 1.13.5 on Windows with one thread. Workload mix matters, especially for unrestricted enumeration.
+
+## Resource check · PR #7
+
+[PR text](PR7_BODY.md) · [Recorded dashboard](fcc.html) · [Live Julia demo](https://github.com/acakebread/Enumlib.jl/tree/70b15cde820acbf7765862a5127fe02b9633d454/bench/speedups/fcc) · [Submission bundle](resource-check-v2.bundle)
+
+Open `fcc.html` in a browser to compare all four versions and export individual samples. See [the live demo setup](RESOURCE_CHECK.md#live-demo) to time Julia on your own machine.
 
 ## Codec v2 · PR #6
 
