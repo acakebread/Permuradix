@@ -4,7 +4,7 @@ The [v0.3 technical review](TechnicalReview.md) compares direct position lookup 
 
 ## Matched optimisations in v0.2.1
 
-**No consistent speed or storage advantage emerged for Cakebread over Hart.** The [optimised Hart implementation](project/cli/HartComparison.cs) now uses the same symbol priority, slot masks, subset sums, 64-bit groups of digits and placement routine as Cakebread. It processes the groups in reverse significance and reverses the digit values with a single subtraction per group. These changes preserve the exact IDs from [Hart, Nelson and Forcade, §§3.1–3.2](https://bsg.byu.edu/docs/papers/enum3.pdf#page=3). The direct implementation stays in the tests as an independent reference.
+**The literal Hart procedure is not equivalent to the Permuradix codec.** The [Hart-ID adapter](project/cli/HartComparison.cs) deliberately reuses Permuradix machinery—slot masks, subset sums, packed digit groups and direct placement—while preserving Hart’s IDs. It is therefore a compatibility experiment, not evidence that the published Hart recipe contains those implementation techniques. The literal implementation remains as an independent reference.
 
 Median nanoseconds per operation on this machine, lower is faster. Each value is the median of three process medians, each with nine timed batches of 8,192 identical seeded shuffles per method. Release build, .NET 8.0.34, tiered compilation off, hardware bit deposit enabled. These are local C# implementations, and inputs, inventory preparation and validation of the results were outside the timer.
 

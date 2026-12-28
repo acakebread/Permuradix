@@ -14,7 +14,7 @@ Read [the matched benchmark](Comparison.md) for the earlier timing comparisons a
 
 **Permuradix is optimal for the number of IDs.** For known symbol counts, it uses every integer from 0 through N−1 exactly once. Ordinary Lehmer coding of four individually labelled objects gives 24 ranks. With two identical As and two identical Bs only six arrangements matter, so Permuradix uses six ranks.
 
-[Hart, Nelson and Forcade (2012), page 103, equation (3) and §§3.1–3.2](https://bsg.byu.edu/docs/papers/enum3.pdf#page=3) also achieve the minimum. Both methods choose slots for one symbol at a time. Their digit order and place values can differ. The article also discusses crystal structures and symmetry. Its ranking step alone is short.
+[Hart, Nelson and Forcade (2012), page 103, equation (3) and §§3.1–3.2](https://bsg.byu.edu/docs/papers/enum3.pdf#page=3) also achieve the minimum. This is relevant mathematical prior art for choosing symbol positions one group at a time. Permuradix goes beyond that ranking formula as a complete codec: it specifies the Cakebread ordering and develops packed mixed-radix processing, complementary mask handling, direct combinadic unranking and physical-slot placement. The article also discusses crystal structures and symmetry; its ranking step alone is not the Permuradix implementation.
 
 Grouping all placements of a particular piece into contiguous blocks depends on which digit is most significant. Hart’s digits can use the same significance. Complementing each digit as well gives the exact Cakebread numbering for the same symbol priority.
 
@@ -22,7 +22,7 @@ Grouping all placements of a particular piece into contiguous blocks depends on 
 
 **The same boundary works in both directions.** At each slot, count the ways to leave it empty for this symbol. The encoder adds that count if the slot is taken. The decoder compares against it and subtracts it if the slot is taken. Hart counts the opposite block. For a base of B, the two digits sum to B−1 because the two mask lists are reversals. That identity lets either method use the cheaper sum while preserving its own IDs. It applies to each digit, not necessarily to the entire ID.
 
-**Recommendation.** Keep the existing Cakebread IDs for compatibility. The matched comparison found no consistent speed advantage over optimised Hart. Both were faster than dictionary order for shuffled starting chess material. Choose dictionary order when neighbouring IDs should follow alphabetical order. All three use the same minimum range with known counts.
+**Recommendation.** Keep the existing Cakebread IDs for compatibility. The literal Hart reference is slower; Hart IDs approach Cakebread timings only when processed through the Permuradix codec machinery. Choose dictionary order when neighbouring IDs should follow alphabetical order. All three use the same minimum range with known counts, but they are different ordering and implementation conventions.
 
 ## Experiments
 
@@ -57,4 +57,4 @@ $exe = '.\project\cli\bin\Release\net8.0\Permuradix.exe'
 
 `bench decode` times the original scan, previous hybrid and new direct decoder alongside three Hart variants. `bench hart` separates digit arithmetic, packing and slot placement while checking the paper's IDs. The Node puzzle benchmark compares the complete distance table build with dense, raw and Map addressing.
 
-`audit` enumerates inventories with up to one million arrangements and prints three ID columns for at most 24. It also verifies the dictionary algorithm with all special cases bypassed. `check` runs the built-in suite. `bench` times the prepared codecs. `bench paired` alternates Cakebread and optimised Hart on the same inputs. The main implementations are [PermutationSpace.cs](project/cli/PermutationSpace.cs), [HartComparison.cs](project/cli/HartComparison.cs), [DictionaryOrder.cs](project/cli/DictionaryOrder.cs) and [permuradix.js](project/permuradix.js).
+`audit` enumerates inventories with up to one million arrangements and prints three ID columns for at most 24. It also verifies the dictionary algorithm with all special cases bypassed. `check` runs the built-in suite. `bench` times the prepared codecs. `bench paired` alternates Cakebread and a Hart-ID adapter using Permuradix machinery on the same inputs. The main implementations are [PermutationSpace.cs](project/cli/PermutationSpace.cs), [HartComparison.cs](project/cli/HartComparison.cs), [DictionaryOrder.cs](project/cli/DictionaryOrder.cs) and [permuradix.js](project/permuradix.js).

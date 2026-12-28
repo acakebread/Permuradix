@@ -4,7 +4,7 @@
 
 **Question.** Can an existing system that numbers arrangements of a fixed set of pieces run faster while keeping every stored number valid?
 
-**Finding.** The new decoder reads a position from a digit with at most one binomial comparison per copy. On shuffled chess material it took 851 ns to recover a Cakebread arrangement. Hart’s packed scan took 1,015 ns. Applying the same shortcut to Hart’s IDs brought that time to 847 ns. Both numberings can benefit without changing a single stored ID.
+**Finding.** The new decoder reads a position from a digit with at most one binomial comparison per copy. On shuffled chess material it took about 0.85 μs to recover a Cakebread arrangement. A literal Hart-style decoder is slower. Hart IDs reach similar timings only when passed through a compatibility adapter that reuses Permuradix’s packed masks, direct combinadic lookup and placement machinery. That demonstrates ID compatibility, not equivalent algorithmic development.
 
 **Recommendation.** Use the technique where a dense integer directly addresses a large table. For existing data, preserve the numbering and choose the cheaper calculation. The evidence supports an implementation improvement for some inputs. It establishes neither a new compression limit nor a universally faster ordering.
 
@@ -19,7 +19,7 @@
 | [Original Fortran enumlib, index calculation](https://github.com/msg-byu/enumlib/blob/4d53986f0be93d6edacfacae2b181e74da9a0433/src/labeling_related.f90#L853-L925) | Builds a mask for each colour and counts ones in suffixes at zeros. The outer routine adds one for array indexing. |
 | [Hart’s Julia successor, Enumlib.jl, multinomial_hash](https://github.com/glwhart/Enumlib.jl/blob/9d4034229a8b18a6ef5835fa844e386297eb17a2/src/algorithms/multinomial.jl#L78-L120) | Already sums a binomial coefficient at each occupied position, counting slots from the left. This appears in the [May 2026 implementation](https://github.com/glwhart/Enumlib.jl/blob/300a749195407e0c2e639c609926485681af785b/src/algorithms/multinomial.jl#L64-L82). Its digit order can differ from the paper’s. |
 
-**What was transferred in this study?** The optimised C# Hart encoder deliberately reuses the prototype’s occupied-position calculation. A subtraction restores the paper’s digit values. The shared 64-bit masks, grouping of digits into machine words and accelerated placement were added in Permuradix. Those implementation details are absent from the cited paper’s recipe. The public Julia code shows the occupied-position idea was also used elsewhere. No claim of historical priority is needed to test its value.
+**What was transferred in this study?** The Hart-ID adapter deliberately preserves Hart’s digit values while reusing Permuradix’s codec machinery. The shared 64-bit masks, grouping of digits into machine words, complementary-side selection, direct combinadic decoder and accelerated placement are Permuradix implementation work and are absent from the cited paper’s recipe. The public Julia code shows that an occupied-position calculation also appears elsewhere; that does not establish the complete Permuradix codec. This review distinguishes mathematical prior art from the engineering contribution rather than claiming priority over every component.
 
 ## Why the range is minimal
 
@@ -75,7 +75,7 @@ The order can matter for access. Fixing the C position in Cakebread order gives 
 
 For a prepared inventory with n positions and k symbol types, the following bounds count binomial contributions or slot decisions. The direct implementations use precomputed binomials, word-sized masks and a shared inverse table for up to 64 slots. The published method column counts a literal evaluation of the paper’s zero sum and slot scan. Recounting a suffix in the Fortran source can add further work per contribution.
 
-| Operation | Cakebread v0.3 | Published Hart method | Hart IDs with the same shortcut |
+| Operation | Permuradix/Cakebread v0.3 | Published Hart method | Hart IDs through Permuradix codec |
 |---|---|---|---|
 | Ranking contributions | O(n) | O(nk) worst case | O(n) |
 | Decoding slot decisions | O(n) | O(nk) worst case | O(n) |
@@ -92,7 +92,7 @@ Decoding the less frequent bit limits the table to 41,047 one-byte entries, shar
 
 ### Measured decoding time in nanoseconds per arrangement
 
-The six columns use identical shuffled arrangements. Cakebread Scan is the original decoder, Hybrid is v0.2.3 and Direct is v0.3. Hart Ref implements the paper’s steps in C#. Hart Packed keeps the slot scan with the new arithmetic. Both Direct columns use the new position lookup. These are local C# timings. Lower is faster.
+The six columns use identical shuffled arrangements. Cakebread Scan is the original decoder, Hybrid is v0.2.3 and Direct is v0.3. Hart Ref implements the paper’s steps in C#. Hart Packed is an intermediate adapter that keeps the slot scan with Permuradix arithmetic. Hart Direct is not a second independent Hart invention: it processes Hart IDs through the Permuradix direct decoder and placement machinery. These are local C# timings. Lower is faster.
 
 | Inventory | Cakebread Scan | Hybrid | Cakebread Direct | Hart Ref | Hart Packed | Hart Direct |
 |---|---:|---:|---:|---:|---:|---:|

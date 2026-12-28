@@ -15,7 +15,7 @@ internal static class Comparison
         if (decode)
         {
             Console.WriteLine($"Median ns/decode, {rounds} rounds. Same arrangements for both ID orders.");
-            Console.WriteLine("                        Cakebread                     Hart");
+            Console.WriteLine("                    Permuradix/Cakebread             Hart ID adapter");
             Console.WriteLine("                    Scan  Hybrid  Direct  Greedy     Ref  Packed  Direct");
         }
         else if (hartStudy)
