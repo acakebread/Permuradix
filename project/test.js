@@ -43,6 +43,60 @@ for (let n = 1; n <= 16; n++) {
 }
 console.log("Verified the occupied, running-count and Julia formulas on 131,070 masks.");
 
+// Straddle every C(x,j) and check both ends of every lookup interval,
+// including ranks above Number.MAX_SAFE_INTEGER. Use a plain scan as oracle.
+const pascal = Array.from({ length: 65 }, () => Array(65).fill(0n));
+for (let x = 0; x <= 64; x++) {
+  pascal[x][0] = 1n;
+  for (let j = 1; j <= x; j++) pascal[x][j] = pascal[x - 1][j] + pascal[x - 1][j - 1];
+}
+let boundaryChecks = 0;
+for (let j = 2; j <= 32; j++) {
+  const space = new Permuradix("B".repeat(j) + "A".repeat(64 - j));
+  function check(id) {
+    let r = id, left = j, expected = "";
+    for (let x = 63; x >= 0; x--) {
+      const skip = pascal[x][left];
+      if (left && r >= skip) {
+        r -= skip;
+        left--;
+        expected += "B";
+      } else expected += "A";
+    }
+    assert.equal(space.unrank(id), expected);
+    assert.equal(space.rank(expected), id);
+    boundaryChecks++;
+  }
+  for (let first = 0n, width = 1n; first < space.size; first += width) {
+    if (first === 64n * width) width *= 2n;
+    check(first);
+    check((first + width < space.size ? first + width : space.size) - 1n);
+  }
+  for (let x = j; x < 64; x++) {
+    check(pascal[x][j] - 1n);
+    check(pascal[x][j]);
+  }
+}
+console.log("Verified %d inverse boundary checks against the slot scan.", boundaryChecks);
+
+// Complement groups, holes spanning both 32-bit words and wide mixed radices.
+for (let length = 1; length <= 64; length++) {
+  for (const kinds of [2, 3, 7, 13, length]) {
+    const symbols = Array.from({length}, (_, i) => String.fromCodePoint(65 + i % kinds));
+    const space = new Permuradix(symbols);
+    for (const id of [0n, space.size / 7n, space.size / 2n, space.size - 1n]) {
+      const word = space.unrank(id);
+      assert.equal(space.rank(word), id);
+      assert.deepEqual([...word].sort(), symbols.slice().sort());
+    }
+  }
+}
+for (const text of ["B".repeat(60) + "AAAA", "AA" + "B".repeat(60) + "AC",
+  "Z" + "X".repeat(28) + "A".repeat(17) + "Y".repeat(18)]) {
+  const space = new Permuradix(text);
+  assert.equal(space.unrank(space.rank(text)), text);
+}
+
 const pairs = new Permuradix("AABB");
 assert.equal(pairs.size, 6n);
 assert.equal(pairs.bits, 3);

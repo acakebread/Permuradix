@@ -1,0 +1,42 @@
+.NET 8.0.34, 8192 shuffles per batch
+PDEP hardware = True
+Median ns/decode, 15 rounds. Same arrangements for both ID orders.
+                        Cakebread                     Hart
+                    Scan  Hybrid  Direct     Ref  Packed  Direct
+AABB                  60      38      34      60      41      32
+Tiles                212     127      95     206     130      89
+4 B / 60 A           127     159      53     133     112      49
+60 B / 4 A           173     149      94     175     155      89
+32 B / 32 A          454     340     254     470     371     254
+Chess . last        1611    1279     851    1634    1015     846
+Chess ~ first       1879    1277     849    1629    1071     833
+64 distinct         8540    4216    1674    7491    2860    1809
+15 B / 17 A          203     181     129     213     189     125
+.NET 8.0.34, 8192 shuffles per batch
+PDEP hardware = True
+Median ns/decode, 15 rounds. Same arrangements for both ID orders.
+                        Cakebread                     Hart
+                    Scan  Hybrid  Direct     Ref  Packed  Direct
+AABB                  60      37      34      60      41      33
+Tiles                209     126      91     205     128      88
+4 B / 60 A           128     158      53     132     112      49
+60 B / 4 A           173     149      93     177     155      89
+32 B / 32 A          453     343     257     466     375     255
+Chess . last        1618    1271     851    1634    1017     847
+Chess ~ first       1864    1255     845    1617    1065     822
+64 distinct         8051    4231    1680    7577    2818    1703
+15 B / 17 A          201     180     128     213     190     123
+.NET 8.0.34, 8192 shuffles per batch
+PDEP hardware = True
+Median ns/decode, 15 rounds. Same arrangements for both ID orders.
+                        Cakebread                     Hart
+                    Scan  Hybrid  Direct     Ref  Packed  Direct
+AABB                  60      37      34      60      41      32
+Tiles                208     126      90     206     128      88
+4 B / 60 A           128     159      53     134     113      49
+60 B / 4 A           174     150      93     176     154      89
+32 B / 32 A          450     340     253     469     366     253
+Chess . last        1616    1264     855    1635    1014     848
+Chess ~ first       1891    1259     843    1640    1068     823
+64 distinct         8303    4210    1714    7190    2805    1702
+15 B / 17 A          203     188     128     212     190     125

@@ -95,6 +95,37 @@ class DictionaryOrder {
   }
 }
 
+// Map an ordinal to a free position within a byte, then a 32-bit word.
+const byteCount = new Uint8Array(256);
+const byteSelect = new Uint8Array(256 * 8);
+for (let byte = 1; byte < 256; byte++) {
+  for (let bits = byte; bits; bits &= bits - 1) {
+    byteSelect[8 * byte + byteCount[byte]++] = 31 - Math.clz32(bits & -bits);
+  }
+}
+
+function population(word) {
+  return byteCount[word & 255] + byteCount[(word >>> 8) & 255] +
+         byteCount[(word >>> 16) & 255] + byteCount[word >>> 24];
+}
+
+function select32(word, ordinal) {
+  const a = byteCount[word & 255], ab = a + byteCount[(word >>> 8) & 255];
+  if (ordinal < a) return byteSelect[8 * (word & 255) + ordinal];
+  if (ordinal < ab) return 8 + byteSelect[8 * ((word >>> 8) & 255) + ordinal - a];
+  const abc = ab + byteCount[(word >>> 16) & 255];
+  if (ordinal < abc) return 16 + byteSelect[8 * ((word >>> 16) & 255) + ordinal - ab];
+  return 24 + byteSelect[8 * (word >>> 24) + ordinal - abc];
+}
+
+// The bit length and top six bits identify a narrow interval. Take the
+// high word before converting to Number so even 61-bit ranks stay exact.
+function rankBucket(r) {
+  if (r < 64n) return Number(r);
+  const shift = r <= 0xffffffffn ? 26 - Math.clz32(Number(r)) : 58 - Math.clz32(Number(r >> 32n));
+  return (shift << 5) + Number(r >> BigInt(shift));
+}
+
 // Keep the integer order of MHPrototypes/Assets/Tests/PermuradicSystem.cs.
 // A digit selects the slots of one symbol among all symbols <= it.
 class Permuradix {
@@ -107,8 +138,22 @@ class Permuradix {
     return rows;
   })();
 
+  // Adjacent positive C(x,j) thresholds for j >= 2 are further apart
+  // than a bucket. Its upper candidate can overshoot by just one slot.
+  static #inverse = Array.from({ length: 33 }, (_, j) => {
+    if (j < 2) return null;
+    const row = new Uint8Array(rankBucket(Permuradix.#choose[64][j] - 1n) + 1);
+    let x = j - 1;
+    for (let b = 0; b < row.length; b++) {
+      if (x < 63 && rankBucket(Permuradix.#choose[x + 1][j]) === b) x++;
+      row[b] = x;
+    }
+    return row;
+  });
+
   #groups = [];
   #indices = new Map();
+  #sorted;
 
   constructor(inventory) {
     const items = [...inventory];
@@ -130,6 +175,7 @@ class Permuradix {
       this.#groups.push({ symbol, count, slots, radix });
       size *= radix;
     }
+    this.#sorted = this.#groups.map(g => g.symbol.repeat(g.count)).join("");
     this.size = size;
     this.length = slots;
     this.bits = size === 1n ? 0 : (size - 1n).toString(2).length;
@@ -139,23 +185,28 @@ class Permuradix {
   rank(sequence) {
     const items = [...sequence];
     if (items.length !== this.length) throw new RangeError("Wrong sequence length.");
-    const seen = new Uint8Array(this.#groups.length);
-    const suffix = new Frequencies(seen);
-    const digits = Array(this.#groups.length).fill(0n);
-    // Scanning backwards, every occurrence contributes C(eligible slots
-    // to its right, occurrence number from the right) to its subset rank.
-    for (let i = items.length - 1; i >= 0; i--) {
-      const g = this.#indices.get(items[i]);
-      if (g === undefined || seen[g] >= this.#groups[g].count) {
-        throw new RangeError("Sequence does not match the inventory.");
-      }
-      const slots = suffix.prefix(g + 1);
-      digits[g] += Permuradix.#choose[slots][++seen[g]];
-      suffix.add(g, 1);
+    const width = (items.length + 31) >> 5;
+    const masks = new Int32Array(width * this.#groups.length);
+    for (let i = 0; i < items.length; i++) {
+      const g = this.#indices.get(items[items.length - 1 - i]);
+      if (g === undefined) throw new RangeError("Sequence does not match the inventory.");
+      masks[g * width + (i >> 5)] |= 1 << (i & 31);
     }
+    const free = new Int32Array(width).fill(-1);
     let id = 0n;
-    for (let g = digits.length - 1; g > 0; g--) {
-      id = id * this.#groups[g].radix + digits[g];
+    for (let g = this.#groups.length - 1; g > 0; g--) {
+      let digit = 0n, seen = 0, right = 0;
+      for (let b = 0; b < width; b++) {
+        const mask = masks[g * width + b];
+        for (let bits = mask; bits; bits &= bits - 1) {
+          const below = (bits & -bits) - 1;
+          digit += Permuradix.#choose[right + population(below & free[b])][++seen];
+        }
+        right += population(free[b]);
+        free[b] ^= mask;
+      }
+      if (seen !== this.#groups[g].count) throw new RangeError("Sequence does not match the inventory.");
+      id = id * this.#groups[g].radix + digit;
     }
     return id;
   }
@@ -185,31 +236,50 @@ class Permuradix {
     if (typeof id !== "bigint" || id < 0n || id >= this.size) {
       throw new RangeError("Expected a BigInt from 0 to " + (this.size - 1n) + ".");
     }
-    const digits = this.#groups.map(({ radix }) => {
-      const digit = id % radix;
-      id /= radix;
-      return digit;
-    });
-    const items = Array(this.length).fill(this.#groups[0]?.symbol);
-    const free = new Frequencies(new Uint8Array(this.length).fill(1));
-    let remaining = this.length;
-    for (let g = digits.length - 1; g > 0; g--) {
-      let limit = remaining;
-      for (let k = this.#groups[g].count; k; k--) {
-        // Invert C(x,k) by finding the largest possible x from the right.
-        let x = k - 1, hi = limit;
-        while (x + 1 < hi) {
-          const mid = (x + hi) >> 1;
-          if (Permuradix.#choose[mid][k] <= digits[g]) x = mid;
-          else hi = mid;
-        }
-        digits[g] -= Permuradix.#choose[x][k];
-        const position = free.select(remaining - 1 - x);
-        items[position] = this.#groups[g].symbol;
-        free.add(position, -1);
-        remaining--;
-        limit = x;
+    if (id === 0n) return this.#sorted;
+    const digits = Array(this.#groups.length);
+    for (let g = 1; g < digits.length; g++) {
+      if (g === digits.length - 1) digits[g] = id;
+      else {
+        digits[g] = id % this.#groups[g].radix;
+        id /= this.#groups[g].radix;
       }
+    }
+    const items = Array(this.length).fill(this.#groups[0]?.symbol);
+    // Bit zero of the low word is the rightmost slot.
+    let low = this.length >= 32 ? -1 : (2 ** this.length - 1) | 0;
+    let high = this.length > 32 ? (2 ** (this.length - 32) - 1) | 0 : 0;
+    for (let g = digits.length - 1; g > 0; g--) {
+      const { count, slots, radix, symbol } = this.#groups[g];
+      const holes = 2 * count > slots;
+      let rank = holes ? radix - 1n - digits[g] : digits[g];
+      const lower = population(low);
+      let lo = 0, hi = 0;
+      for (let j = holes ? slots - count : count; j; j--) {
+        if (!rank) {
+          // All remaining choices form a run at the right of the free slots.
+          if (j <= lower) lo |= low & (-1 >>> (31 - select32(low, j - 1)));
+          else {
+            lo = low;
+            hi |= high & (-1 >>> (31 - select32(high, j - 1 - lower)));
+          }
+          break;
+        }
+        let x;
+        if (j === 1) x = Number(rank);
+        else {
+          x = Permuradix.#inverse[j][rankBucket(rank)];
+          if (Permuradix.#choose[x][j] > rank) x--;
+          rank -= Permuradix.#choose[x][j];
+        }
+        if (x < lower) lo |= 1 << select32(low, x);
+        else hi |= 1 << select32(high, x - lower);
+      }
+      if (holes) { lo ^= low; hi ^= high; }
+      low ^= lo;
+      high ^= hi;
+      for (; lo; lo &= lo - 1) items[this.length - 32 + Math.clz32(lo & -lo)] = symbol;
+      for (; hi; hi &= hi - 1) items[this.length - 64 + Math.clz32(hi & -hi)] = symbol;
     }
     return items.join("");
   }

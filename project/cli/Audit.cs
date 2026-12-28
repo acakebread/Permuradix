@@ -4,6 +4,42 @@ using System.Numerics;
 // lexicographic permutation skips repeated arrangements automatically.
 internal static class Audit
 {
+    // Hit both ends of each leading-bit interval and straddle every
+    // binomial threshold. The reference decoder only knows the slot scan.
+    public static void CheckBoundaries()
+    {
+        int tests = 0;
+        int[] expected = new int[64], actual = new int[64];
+        for (int j = 2; j <= 32; j++)
+        {
+            var space = new PermutationSpace(Enumerable.Range(0, 64).Select(i => i < j ? 1 : 0).ToArray());
+            ulong size = (ulong)space.Size;
+            void Check(ulong id)
+            {
+                space.UnrankByScan(id, expected);
+                space.Unrank(id, actual);
+                CheckInverse(expected, actual);
+                if (space.Rank(actual) != id) throw new InvalidOperationException("Boundary rank mismatch.");
+                tests++;
+            }
+            ulong width = 1;
+            for (ulong first = 0; first < size; first += width)
+            {
+                if (first == 64 * width) width *= 2;
+                Check(first);
+                Check(Math.Min(first + width, size) - 1);
+            }
+            BigInteger threshold = 1;
+            for (int x = j; x < 64; x++)
+            {
+                Check((ulong)threshold - 1);
+                Check((ulong)threshold);
+                threshold = threshold * (x + 1) / (x + 1 - j);
+            }
+        }
+        Console.WriteLine($"Verified {tests:N0} inverse boundary checks against the slot scan.");
+    }
+
     // Exercise large ranks, sparse subsets, machine-word boundaries and
     // repeated symbols without constructing the full permutation space.
     public static void CheckWide()

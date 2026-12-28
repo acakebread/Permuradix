@@ -21,7 +21,10 @@ No list is needed. With `n` slots and `k` ones left, exactly `C(n−1,k)`
 masks begin with 0. Seeing a 1 skips that entire block. Decoding uses the
 same boundary. Take `C(a,b) = 0` when `b > a`.
 
-## Encode and decode
+## Reference algorithm
+
+The scan below shows how the numbering works. The [v0.3 decoder](Decoding.md)
+uses the leading bits of each residual to jump to the next copy directly.
 
 ```text
 encode(s)                             decode(bag, id)

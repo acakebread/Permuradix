@@ -93,14 +93,18 @@ public sealed partial class PermutationSpace
     {
         if (id < 0 || id >= Size) throw new ArgumentOutOfRangeException(nameof(id));
         if (output.Length != Length) throw new ArgumentException("Wrong output length.");
+        if (chunks.Length == 0)
+        {
+            if (Length != 0) output.Fill(groups[0].Value);
+            return;
+        }
         Span<ulong> digits = stackalloc ulong[groups.Length];
+        Span<ulong> values = stackalloc ulong[chunks.Length];
+        SplitChunks(id, values, hart: true);
         for (int j = chunks.Length - 1; j >= 0; j--)
         {
             var chunk = chunks[j];
-            BigInteger remainder = id;
-            if (j > 0)
-                id = BigInteger.DivRem(id, chunk.Radix, out remainder);
-            ulong value = T.Finish((ulong)remainder, chunk.Radix);
+            ulong value = T.Finish(values[j], chunk.Radix);
             for (int i = chunk.Last; i > chunk.First; i--)
                 (value, digits[i]) = ulong.DivRem(value, groups[i].Radix);
             digits[chunk.First] = value;

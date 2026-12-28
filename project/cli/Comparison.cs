@@ -3,15 +3,22 @@ using System.Numerics;
 
 internal static class Comparison
 {
-    public static void Run(bool paired = false, bool hartStudy = false)
+    public static void Run(string mode)
     {
+        bool paired = mode == "paired", hartStudy = mode == "hart", decode = mode == "decode";
         const int samples = 8192;
-        int rounds = hartStudy ? 11 : 9;
+        int rounds = decode ? 15 : hartStudy ? 11 : 9;
         var random = new Random(4416);
         string pieces = "rnbqkbnrppppppppPPPPPPPPRNBQKBNR";
         Console.WriteLine($".NET {Environment.Version}, {samples} shuffles per batch");
         Console.WriteLine($"PDEP hardware = {System.Runtime.Intrinsics.X86.Bmi2.X64.IsSupported}");
-        if (hartStudy)
+        if (decode)
+        {
+            Console.WriteLine($"Median ns/decode, {rounds} rounds. Same arrangements for both ID orders.");
+            Console.WriteLine("                        Cakebread                     Hart");
+            Console.WriteLine("                    Scan  Hybrid  Direct     Ref  Packed  Direct");
+        }
+        else if (hartStudy)
         {
             Console.WriteLine($"Median ns/op, {rounds} rounds. All Hart methods preserve identical IDs.");
             Console.WriteLine("                                     Encode                                    Decode");
@@ -65,10 +72,18 @@ internal static class Comparison
                     Validate(board, PermuradicSystem.FromPermuradic(items, pr[i]));
                 }
 #endif
-                hart[i] = space.HartReferenceRank(board);
-                Audit.CheckHart(space, board, hart[i], buffer);
                 space.Unrank(pr[i], buffer);
                 Validate(board, buffer);
+                hart[i] = space.HartReferenceRank(board);
+                Audit.CheckHart(space, board, hart[i], buffer);
+                if (decode)
+                {
+                    space.UnrankHybrid(pr[i], buffer);
+                    Validate(board, buffer);
+                    space.UnrankByScan(pr[i], buffer);
+                    Validate(board, buffer);
+                    continue;
+                }
                 if (hartStudy) continue;
                 lex[i] = space.RankDictionary(board);
                 space.UnrankDictionary(lex[i], buffer);
@@ -93,7 +108,14 @@ internal static class Comparison
             }
             void EncodeReference() { for (int i = 0; i < samples; i++) result[i] = space.HartReferenceRank(boards[i]); }
             void DecodeReference() { for (int i = 0; i < samples; i++) space.HartReferenceUnrank(hart[i], buffer); }
-            Action[] runs = hartStudy ? [
+            Action[] runs = decode ? [
+                () => { for (int i = 0; i < samples; i++) space.UnrankByScan(pr[i], buffer); },
+                () => { for (int i = 0; i < samples; i++) space.UnrankHybrid(pr[i], buffer); },
+                DecodeCakebread,
+                DecodeReference,
+                () => { for (int i = 0; i < samples; i++) space.UnrankHartDirect(hart[i], buffer); },
+                DecodeHart
+            ] : hartStudy ? [
                 EncodeReference,
                 () => { for (int i = 0; i < samples; i++) result[i] = space.RankHartWide(boards[i]); },
                 () => { for (int i = 0; i < samples; i++) result[i] = space.RankHartDirect(boards[i]); },
@@ -133,11 +155,11 @@ internal static class Comparison
             foreach (var series in times) Console.Write($"{series.Order().ElementAt(rounds / 2),8:F0}");
             Console.WriteLine();
         }
-        if (paired) return;
+        if (paired || decode) return;
         if (hartStudy)
         {
             Console.WriteLine("Ref = direct formula. Wide = fused direct. Zeros = packed direct.");
-            Console.WriteLine("Ones = packed complementary with hybrid decode.");
+            Console.WriteLine("Ones = packed complementary with direct subset decode.");
             Console.WriteLine("Small = rank the less frequent bit. PR = Cakebread order for context.");
             return;
         }

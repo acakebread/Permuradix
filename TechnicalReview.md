@@ -1,10 +1,10 @@
 # Permuradix · Fast, reversible IDs for arrangements with repeated symbols
 
-**Technical review for feedback · v0.2.2 · December 2026**
+**Technical review for feedback · v0.3.0**
 
 **Question.** Can an existing system that numbers arrangements of a fixed set of pieces run faster while keeping every stored number valid?
 
-**Finding.** Yes, on some workloads. The Cakebread prototype adds a term at each position a piece occupies. On shuffled chess material, using this idea cut the time to produce the **same Hart ID** from 1,815 to 1,288 ns with both implementations already using the same arithmetic optimisations. With 60 copies of the selected piece in 64 positions, Hart’s original sum was quicker than the occupied-position sum. For decoding, a simple packed implementation of Hart’s scan beat the more elaborate decoder on several tests.
+**Finding.** The new decoder reads a position from a digit with at most one binomial comparison per copy. On shuffled chess material it took 851 ns to recover a Cakebread arrangement. Hart’s packed scan took 1,015 ns. Applying the same shortcut to Hart’s IDs brought that time to 847 ns. Both numberings can benefit without changing a single stored ID.
 
 **Recommendation.** Use the technique where a dense integer directly addresses a large table. For existing data, preserve the numbering and choose the cheaper calculation. The evidence supports an implementation improvement for some inputs. It establishes neither a new compression limit nor a universally faster ordering.
 
@@ -71,22 +71,46 @@ Complementing the entire Cakebread ID would give `11 − 5 = 6`. To recover 2, c
 
 The order can matter for access. Fixing the C position in Cakebread order gives three consecutive IDs. In Hart order they are four apart. Dictionary order makes each word prefix contiguous. Its independent algorithm assigns the next symbol with c copies a block of `W × c / m` of the W remaining words. The decoder selects the block containing the ID and subtracts its start. All three orders fill the same range. None promises that consecutive words differ by just one adjacent swap.
 
-## Which change buys speed?
+## Direct decoding in v0.3
 
-The next two timing tables compare local C# implementations. For every input, the first five encoders return **exactly the same Hart 2012 ID**. The last column returns Cakebread IDs. The benchmark selects symbols in descending character order, so B comes before A. The two chess tests use `.` or `~` for empty squares to put them last or first.
+For a prepared inventory with n positions and k symbol types, the following bounds count binomial contributions or slot decisions. The direct implementations use precomputed binomials, word-sized masks and a shared inverse table for up to 64 slots. The published method column counts a literal evaluation of the paper’s zero sum and slot scan. Recounting a suffix in the Fortran source can add further work per contribution.
 
-### Complexity summary
+| Operation | Cakebread v0.3 | Published Hart method | Hart IDs with the same shortcut |
+|---|---|---|---|
+| Ranking contributions | O(n) | O(nk) worst case | O(n) |
+| Decoding slot decisions | O(n) | O(nk) worst case | O(n) |
+| Permutations enumerated per conversion | Zero | Zero | Zero |
+| Wasted integer indices | Zero | Zero | Zero |
 
-With precomputed binomial coefficients and efficient access to symbol positions, the occupied-position ranking formula has at most one contribution per selected symbol. The published implementation counts suffixes at zero positions, which can revisit many positions for each symbol. Both decoders make slot decisions and neither enumerates permutations.
+**Why the decoder can jump.** With j copies left and residual digit r, the leftmost copy belongs at free position x counting from zero at the right, where `C(x,j) ≤ r < C(x+1,j)`. For j = 1, x equals r. For r = 0, all remaining copies take the rightmost free positions.
 
-| Operation | Permuradix | Published Hart method |
-|---|---|---|
-| Ranking contributions | O(n) with one contribution per symbol occurrence | O(nk) worst case in the published suffix-count implementation |
-| Decoding slot decisions | O(nk) worst case | O(nk) worst case |
-| Permutations enumerated | Zero | Zero |
-| Wasted integer indices | Zero | Zero |
+For j ≥ 2, group positive residuals by bit length and leading six bits. The ratio of the largest to smallest value in any group is below `33/32`. Consecutive positive binomial thresholds have ratio `(x+1)/(x+1−j) ≥ 64/62 > 33/32`. Each group therefore contains at most one threshold. Look up the largest possible x and subtract one if `C(x,j) > r`. Then subtract the chosen term and continue with j−1. There is no search through candidate slots.
 
-Here `n` is the number of positions and `k` is the number of distinct types. The ranking row describes the published source structure and its worst case. Hart’s mathematics permits the same running-count, occupied-position and bit-mask optimisations, so this is not an inherent lower bound on every Hart implementation. The benchmark below measures those implementations separately.
+For example, when placing three Bs in 18 slots, 679 and 680 share the interval 672–687. Its upper candidate is 17. Since `C(17,3) = 680`, the first ID selects 16 and the second selects 17. The second leaves a zero residual and places both remaining Bs immediately.
+
+Decoding the less frequent bit limits the table to 41,047 one-byte entries, shared across inventories. Each group requires at most as many lookups as it has copies. Reading the inventory and writing the answer still take linear work. The bound covers prepared slot operations through 64 positions. Wider integer arithmetic, table preparation and unrestricted input sizes require separate analysis. [Decoding.md](Decoding.md) gives the derivation and pseudocode.
+
+### Measured decoding time in nanoseconds per arrangement
+
+The six columns use identical shuffled arrangements. Cakebread Scan is the original decoder, Hybrid is v0.2.3 and Direct is v0.3. Hart Ref implements the paper’s steps in C#. Hart Packed keeps the slot scan with the new arithmetic. Both Direct columns use the new position lookup. These are local C# timings. Lower is faster.
+
+| Inventory | Cakebread Scan | Hybrid | Cakebread Direct | Hart Ref | Hart Packed | Hart Direct |
+|---|---:|---:|---:|---:|---:|---:|
+| AABB | 60 | 37 | 34 | 60 | 41 | 32 |
+| 12 puzzle tiles | 209 | 126 | 91 | 206 | 128 | 88 |
+| 4 B, 60 A | 128 | 159 | 53 | 133 | 112 | 49 |
+| 60 B, 4 A | 173 | 149 | 93 | 176 | 155 | 89 |
+| 32 B, 32 A | 453 | 340 | 254 | 469 | 371 | 254 |
+| Chess, empties last | 1,616 | 1,271 | 851 | 1,634 | 1,015 | 847 |
+| Chess, empties first | 1,879 | 1,259 | 845 | 1,629 | 1,068 | 823 |
+| 64 distinct | 8,303 | 4,216 | 1,680 | 7,491 | 2,818 | 1,703 |
+| 15 B, 17 A | 203 | 181 | 128 | 213 | 190 | 125 |
+
+Cakebread Direct beat both the previous hybrid and the packed Hart scan on all nine inventories tested. Relative to Hybrid, the time fell by 67% for four Bs in 64 slots, 25% for an even split, and 33% for the first chess case. The new version also changes how wide IDs are divided and how free slots are selected. The two Hart columns using the new arithmetic isolate the effect of changing the placement routine. The two Direct columns show no consistent speed advantage for either numbering.
+
+## Earlier encoding and decoding experiments · v0.2.2
+
+These earlier tables compare local C# implementations before the direct decoder. For every input, the first five encoders return **exactly the same Hart 2012 ID**. The last column returns Cakebread IDs. All benchmarks select symbols in descending character order, so B comes before A. The chess tests use `.` or `~` for empty squares to put them last or first.
 
 | Encoder | Change being tested |
 |---|---|
@@ -133,7 +157,7 @@ Here `n` is the number of positions and `k` is the number of distinct types. The
 
 Ref and Zeros both scan available slots, testing the size of the block that starts with a one. Zeros unpacks several digits per wide division. Ones reverses the packed digits and uses the same placement routine as PR. Small produces standard Hart IDs and can use either Hart decoder.
 
-**For this machine, try the packed direct decoder first.** On the chess inventory with empties last, it took 1,177 ns against 1,290 ns for the shared decoder. With four Bs it took 108 ns against 149 ns. The shared decoder won narrowly at 32 of each. The best encoder and decoder can be chosen separately.
+In v0.2.2 the packed scan took 1,177 ns against 1,290 ns for the shared hybrid decoder on chess material with empties last. That result motivated testing a direct lookup in v0.3.
 
 **Scaling.** With prepared masks and table lookups, the occupied sum visits each selected copy once. A scan across remaining slots for each of g groups can take up to `O(n × g)` slot tests. The shared decoder scans only when `m ≤ 8k`. Otherwise it recovers each occupied ordinal by finding the largest x with `C(x,j) ≤ residual`, subtracting that term and lowering the upper bound. The last two ordinals have direct formulas. A bit-deposit instruction (PDEP) maps those ordinals into free slots, with a portable fallback. The 64-slot limit bounds searches to six binary decisions per ordinal. This bound concerns slot work. Wider inventories would require new representations, and arithmetic costs grow with ID width.
 
@@ -187,7 +211,7 @@ The chess test here shuffles starting material, including illegal placements. It
 
 ## Reproduction and review
 
-The Permuradix v0.2.2 source bundle includes the original console results in `project/results/hart.txt` and `project/results/puzzle.txt`. The C# variants are in `project/cli/HartComparison.cs`. Use a .NET 8 SDK and Node.js. Run the following from the repository root in PowerShell.
+The source bundle includes the v0.3 decoder runs in `project/results/decode.txt` and the earlier measurements in `project/results/hart.txt` and `project/results/puzzle.txt`. Use a .NET 8 SDK and Node.js. Run the following from the repository root in PowerShell.
 
 ```powershell
 $env:DOTNET_TieredCompilation = '0'
@@ -195,13 +219,14 @@ dotnet build project/cli -c Release
 $exe = '.\project\cli\bin\Release\net8.0\Permuradix.exe'
 & $exe check
 & $exe audit AABC
-1..3 | ForEach-Object { & $exe bench hart }
+1..3 | ForEach-Object { & $exe bench decode }
 node project/test.js
 1..3 | ForEach-Object { node project/bench-puzzle.js }
 ```
 
 - **Correctness.** Independent dictionary traversal checks all 369,600 tile layouts, collisions, gaps, inverses and exact agreement of the Hart variants. The suite checks ID 10 from the paper’s Figure 4 and 4,464 additional cases through 64 slots. The JavaScript test checks every puzzle edge and the occupied, running-count and Julia formulas for all 131,070 masks of lengths 1 through 16. The benchmark checks each storage method against every distance from the browser solver before timing.
-- **C# experiment.** AMD Ryzen 9 3950X, .NET 8.0.34 Release, PDEP available. Each process reuses 8,192 shuffled inputs per inventory (seed 4416). One warm-up per method, then 11 timed batches per method in rotating order. Timings include reading and validating the input during encoding. Inventory preparation, input generation and result verification are outside the timer. Decoders reuse output buffers. The two chess rows use different symbol priorities for empty squares.
+- **Decoder tests.** Both C# and JavaScript check 85,008 boundary cases against independent scans, covering the ends of each lookup interval and both sides of the binomial thresholds. The C# suite also passed with BMI2 disabled.
+- **C# experiment.** AMD Ryzen 9 3950X, .NET 8.0.34 Release, PDEP available. Each process reuses 8,192 shuffled inputs per inventory (seed 4416). One warm-up per method, then 15 timed batches per method in rotating order. For the older comparison use `bench hart` at tag v0.2.2 with 11 timed batches. Timings include reading and validating the input during encoding. Inventory preparation, input generation and result verification are outside the timer. Decoders reuse output buffers.
 - **Puzzle experiment.** Node.js 26.15.0, nine builds per method in rotating order after verification. Timings include table and queue allocation and traversal, with the address helpers already prepared. Both experiments report the median of three process medians. Small differences may vary with hardware, code generation and system load. These are local measurements.
 - **Scope.** The proposals for the three external applications come from source inspection. No upstream project was modified or benchmarked.
 

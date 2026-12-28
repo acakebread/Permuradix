@@ -5,6 +5,7 @@ public sealed partial class PermutationSpace
 {
     // C(64,32) fits in ulong. Only the combined ID may need BigInteger.
     private static readonly ulong[,] Choose = BuildPascalTriangle();
+    private static readonly byte[][] Inverse = BuildInverse();
     private readonly Dictionary<int, int> indices = new();
     private readonly Group[] groups;
     private readonly ulong[] blocks;
@@ -113,6 +114,15 @@ public sealed partial class PermutationSpace
     {
         if (id < 0 || id >= Size) throw new ArgumentOutOfRangeException(nameof(id));
         if (output.Length != Length) throw new ArgumentException("Wrong output length.");
+        if (id.IsZero)
+        {
+            foreach (var group in groups)
+            {
+                output[..group.Count].Fill(group.Value);
+                output = output[group.Count..];
+            }
+            return;
+        }
         Span<ulong> digits = stackalloc ulong[groups.Length];
         SplitDigits(id, digits);
         PlaceDigits(digits, output);
@@ -120,13 +130,13 @@ public sealed partial class PermutationSpace
 
     private void SplitDigits(BigInteger id, Span<ulong> digits)
     {
+        if (chunks.Length == 0) return;
+        Span<ulong> values = stackalloc ulong[chunks.Length];
+        SplitChunks(id, values, hart: false);
         for (int j = 0; j < chunks.Length; j++)
         {
             var chunk = chunks[j];
-            BigInteger remainder = id;
-            if (j + 1 < chunks.Length)
-                id = BigInteger.DivRem(id, chunk.Radix, out remainder);
-            ulong value = (ulong)remainder;
+            ulong value = values[j];
             for (int i = chunk.First; i < chunk.Last; i++)
                 (value, digits[i]) = ulong.DivRem(value, groups[i].Radix);
             digits[chunk.Last] = value;

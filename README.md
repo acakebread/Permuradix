@@ -1,14 +1,14 @@
-# Permuradix 0.2.2
+# Permuradix 0.3.0
 
 Open [project/index.html](project/index.html) in a modern browser. The page runs offline with no installation or server. Start with [the one-page algorithm and proof](Permuradix.md).
 
-The [technical review for feedback](TechnicalReview.md) separates the published Hart algorithm from later implementations, measures each optimisation while preserving Hart IDs, and evaluates practical uses. The strongest result is the puzzle solver's small distance table. For the codec alone the fastest approach depends on the inventory and on whether it is encoding or decoding.
+**Direct decoding preserves all existing IDs.** The [decoder](Decoding.md) uses the bit length and leading six bits of a digit to locate the next copy with at most one binomial comparison. A zero residual fixes all remaining positions of that symbol. The [technical review](TechnicalReview.md) compares the paper’s scan with this shortcut in both Cakebread and Hart order.
 
 Custom symbols may contain spaces. Every Unicode code point, including a space, counts as one symbol.
 
 **Two orderings are available.** Cakebread preserves all 0.1 IDs and groups positions of the highest symbols. Dictionary groups arrangements by their leading characters, like words in a dictionary. In the explorer, choose AABC, enter Cakebread ID 5 and switch to Dictionary. BACA stays on screen and the ID becomes 7. Store the order along with the inventory to interpret an ID correctly. The puzzle keeps the original numbering.
 
-Read [Decoding without a full scan](Decoding.md) for the inverse algorithms and [the matched benchmark](Comparison.md) for the earlier timing comparisons and independent dictionary check.
+Read [the matched benchmark](Comparison.md) for the earlier timing comparisons and independent dictionary check.
 
 ## Is there an advantage?
 
@@ -26,7 +26,7 @@ Grouping all placements of a particular piece into contiguous blocks depends on 
 
 ## Experiments
 
-- **Explorer** displays the two numberings side by side. Select two tiles to exchange them, type an ID, use the arrows or pick a card. For AABB the first symbol chosen is B in both versions. The six IDs run in opposite directions. Try AABC to see what changes with two variable digits. Custom input accepts up to 64 Unicode code points without whitespace.
+- **Explorer** displays the two numberings side by side. Select two tiles to exchange them, type an ID, use the arrows or pick a card. For AABB the first symbol chosen is B in both versions. The six IDs run in opposite directions. Try AABC to see what changes with two variable digits. Custom input accepts up to 64 Unicode code points including spaces.
 - **Tile puzzle** solves all 369,600 arrangements of AAABBBCCCDDD by breadth-first search. Each ID points to one byte holding the fewest adjacent swaps to make three rows of ABCD. A best move reduces that number by one. The longest path to the target under optimal play is 18 moves.
 - **Chessboard** accepts a FEN position and uses only its piece-placement field. It treats empty squares as a symbol, allows illegal placements and assumes the inventory is known at decode time. The initial inventory has exactly 4,634,726,695,587,809,641,192,045,982,323,285,670,400,000 unrestricted arrangements, requiring 142 bits. Other inventories have different ranges.
 
@@ -52,8 +52,9 @@ $exe = '.\project\cli\bin\Release\net8.0\Permuradix.exe'
 & $exe bench
 & $exe bench paired
 & $exe bench hart
+& $exe bench decode
 ```
 
-`bench hart` separates digit arithmetic, packing and slot placement while checking the paper's IDs. The Node puzzle benchmark compares the complete distance table build with dense, raw and Map addressing.
+`bench decode` times the original scan, previous hybrid and new direct decoder alongside three Hart variants. `bench hart` separates digit arithmetic, packing and slot placement while checking the paper's IDs. The Node puzzle benchmark compares the complete distance table build with dense, raw and Map addressing.
 
 `audit` enumerates inventories with up to one million arrangements and prints three ID columns for at most 24. It also verifies the dictionary algorithm with all special cases bypassed. `check` runs the built-in suite. `bench` times the prepared codecs. `bench paired` alternates Cakebread and optimised Hart on the same inputs. The main implementations are [PermutationSpace.cs](project/cli/PermutationSpace.cs), [HartComparison.cs](project/cli/HartComparison.cs), [DictionaryOrder.cs](project/cli/DictionaryOrder.cs) and [permuradix.js](project/permuradix.js).

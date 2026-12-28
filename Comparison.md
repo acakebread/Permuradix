@@ -1,6 +1,6 @@
 # What is faster, and why?
 
-The [v0.2.2 technical review](TechnicalReview.md) measures packing separately from the occupied-slot sum. It also tests a packed version of the paper's direct decoder and compares three ways to store the puzzle distance table.
+The [v0.3 technical review](TechnicalReview.md) compares direct position lookup with the older decoders, measures packing separately from the occupied-slot sum and compares three ways to store the puzzle distance table.
 
 ## Matched optimisations in v0.2.1
 

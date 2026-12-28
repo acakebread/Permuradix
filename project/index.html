@@ -133,6 +133,8 @@
     <p>For a larger alphabet, pick slots for the highest symbol, then pick slots for the next symbol from those remaining. Each choice is a digit with its own base. The last symbol has only one possible placement.</p>
     <div class="example">AAABBBCCCDDD<br>220 × 84 × 20 = 369,600 layouts<br>ID = (D × 84 + C) × 20 + B</div>
     <p>Here D, C and B are the zero-based choices of slots. Dividing the ID by 20 recovers B as the remainder. Divide the quotient by 84 to recover C. The final quotient is D. Every ID from 0 through 369,599 decodes exactly once.</p>
+    <h3>How the decoder jumps to a slot</h3>
+    <p>ID zero gives the sorted arrangement. For other IDs, each digit tells us where to place one symbol’s copies. The digit’s bit length and first six significant bits narrow the next position to at most two neighbours. One exact comparison settles which one. A zero remainder puts all remaining copies of that symbol in the rightmost free slots.</p>
     <h3>What the bits include</h3>
     <p>The decoder needs the same symbols and counts. Six IDs require three bits for a fixed-width field. IDs 0–5 are consecutive, while the bit patterns 110 and 111 fall outside the range.</p>
     <h3>What the demos test</h3>
