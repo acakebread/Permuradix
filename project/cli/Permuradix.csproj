@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <!-- Optional local comparison. Default builds are self-contained source trees. -->
+  <PropertyGroup Condition="'$(IncludePrototype)' == 'true'">
+    <DefineConstants>$(DefineConstants);PROTOTYPE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IncludePrototype)' == 'true'">
+    <Compile Include="../../../MHPrototypes/Assets/Tests/PermuradicSystem.cs" Link="Prototype.cs" />
+  </ItemGroup>
+</Project>

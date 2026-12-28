@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Permuradix · Permutation explorer</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="permuradix.js"></script>
+  <script defer src="puzzle.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="explore" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="tiles" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></symbol>
+    <symbol id="chess" viewBox="0 0 24 24"><path d="M5 21h15M6 18c0-4 7-4 7-9l-5 3-4-2 4-6 5-2v2c5 1 6 7 6 14zM10 7h.1"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+    <symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 5h2c6 0 8 14 14 14h2m-3-3 3 3-3 3M3 19h2c2 0 3-1 5-4m4-6c2-3 3-4 5-4h2m-3-3 3 3-3 3"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 5v5h5M4 9a8.5 8.5 0 1 1 0 7"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="verified" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m16 4 4 4M4 16 17 3l4 4-13 13-5 1z"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8z" fill="currentColor"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+  </svg>
+  <header>
+    <div class="shell bar">
+      <div class="brand"><img src="mark.svg" width="34" height="34" alt="">Permuradix</div>
+      <nav aria-label="Experiments">
+        <button data-mode="explorer"><svg><use href="#explore"/></svg>Explorer</button>
+        <button data-mode="puzzle"><svg><use href="#tiles"/></svg>Tile puzzle</button>
+        <button data-mode="chess"><svg><use href="#chess"/></svg>Chessboard</button>
+      </nav>
+      <button id="learn" class="outline"><svg><use href="#book"/></svg>How it works</button>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <div><h1 id="title">Multiset explorer</h1><p id="subtitle"></p></div>
+      <div id="presets"></div>
+    </div>
+    <div class="workspace">
+      <section class="panel left">
+        <div class="heading">
+          <h2 id="boardLabel">Arrangement</h2>
+          <div class="actions">
+            <button class="outline square" id="restart" aria-label="Reset arrangement" title="Reset arrangement"><svg><use href="#reset"/></svg></button>
+            <button class="primary" id="random"><svg><use href="#shuffle"/></svg>Shuffle</button>
+          </div>
+        </div>
+        <div class="stage">
+          <div id="board" aria-labelledby="boardLabel"></div>
+          <p id="hint" role="status"></p>
+        </div>
+        <div id="facts" class="rule"></div>
+        <div id="solve" class="rule" hidden>
+          <strong id="moves" role="status"></strong>
+          <div class="actions">
+            <button class="outline" id="step">Best move</button>
+            <button class="primary" id="auto"></button>
+          </div>
+        </div>
+      </section>
+      <div class="right">
+        <section class="panel encoder">
+          <div class="heading">
+            <h2><label for="rank">Permutation ID</label></h2>
+            <span id="verified" class="pill"><svg><use href="#verified"/></svg>Round trip verified</span>
+          </div>
+          <div class="rankRow">
+            <button class="outline square" id="back" aria-label="Previous ID" title="Previous ID"><svg><use href="#prev"/></svg></button>
+            <div id="idWell">
+              <textarea id="rank" rows="1" aria-label="Permutation ID" spellcheck="false" inputmode="numeric"></textarea>
+              <button class="bare square" id="copyId" aria-label="Copy ID" title="Copy ID"><svg><use href="#copy"/></svg></button>
+            </div>
+            <button class="outline square" id="forward" aria-label="Next ID" title="Next ID"><svg><use href="#next"/></svg></button>
+          </div>
+          <small id="error" role="alert" hidden></small>
+          <input id="scrub" type="range" aria-label="Explore IDs" min="0" step="1">
+          <div class="limits"><button id="first" title="First ID">0</button><button id="last" title="Last ID"></button></div>
+          <div class="rule binary">
+            <div class="heading"><strong>Binary</strong><span id="width"></span></div>
+            <div id="bits"></div>
+          </div>
+        </section>
+        <section id="comparison" class="panel" hidden></section>
+      </div>
+      <section id="mapping" class="panel">
+        <div class="heading">
+          <h2 id="mapTitle">All permutations</h2>
+          <div id="coverage"></div>
+        </div>
+        <div id="list"></div>
+        <div id="mapFoot">
+          <span id="formula"></span>
+          <div class="actions" id="pages">
+            <button class="outline square" id="before" aria-label="Previous six IDs"><svg><use href="#prev"/></svg></button>
+            <button class="outline square" id="after" aria-label="Next six IDs"><svg><use href="#next"/></svg></button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="inputDialog">
+    <form id="customForm">
+      <div class="heading"><h2 id="customTitle">Custom symbols</h2><button type="button" class="bare square dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+      <p id="customHelp"></p>
+      <input id="custom" aria-labelledby="customTitle" aria-describedby="customHelp" autocomplete="off" required spellcheck="false">
+      <small id="customError" role="alert"></small>
+      <div class="actions"><button type="button" class="outline dismiss">Cancel</button><button class="primary" type="submit">Apply</button></div>
+    </form>
+  </dialog>
+  <dialog id="about">
+    <div class="heading"><h2>How it works</h2><button class="bare square dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+    <h3>Why the IDs have no gaps</h3>
+    <p>With AABB, pick the two slots for B. The other two must be A. There are exactly six choices. Your ID counts how many choices come before yours, starting at zero.</p>
+    <p>For a larger alphabet, pick slots for the highest symbol, then pick slots for the next symbol from those remaining. Each choice is a digit with its own base. The last symbol has only one possible placement.</p>
+    <div class="example">AAABBBCCCDDD<br>220 × 84 × 20 = 369,600 layouts<br>ID = (D × 84 + C) × 20 + B</div>
+    <p>Here D, C and B are the zero-based choices of slots. Dividing the ID by 20 recovers B as the remainder. Divide the quotient by 84 to recover C. The final quotient is D. Every ID from 0 through 369,599 decodes exactly once.</p>
+    <h3>What the bits include</h3>
+    <p>The decoder needs the same symbols and counts. Six IDs require three bits for a fixed-width field. IDs 0–5 are consecutive, while the bit patterns 110 and 111 fall outside the range.</p>
+    <h3>What the demos test</h3>
+    <p>The explorer checks the selected arrangement in both directions. The tile puzzle works backwards from the target, visiting each layout once to store the fewest swaps. The chessboard indexes unrestricted placements of the selected pieces, including empty squares.</p>
+    <h3>Why Hart’s numbers differ</h3>
+    <p>The second number under each arrangement uses <a href="https://bsg.byu.edu/docs/papers/enum3.pdf#page=3" target="_blank" rel="noopener">Hart, Nelson &amp; Forcade, §3.1–3.2</a>. Both versions choose the highest symbol’s slots first. Hart puts occupied slots first and makes this choice the least significant digit. Permuradix puts empty slots first and makes it the most significant. Both fill the same range. The explorer checks both sets of IDs exhaustively for up to 5,000 arrangements.</p>
+  </dialog>
+</body>
+</html>

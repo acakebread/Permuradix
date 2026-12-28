@@ -1,0 +1,42 @@
+# Permuradix 0.1.0
+
+Open [project/index.html](project/index.html) in a modern browser. The page runs offline with no installation or server. Start with [the one-page algorithm and proof](Permuradix.md).
+
+## Is there an advantage?
+
+**Permuradix is optimal for the number of IDs.** For known symbol counts, it uses every integer from 0 through N−1 exactly once. Ordinary Lehmer coding of four individually labelled objects gives 24 ranks. With two identical As and two identical Bs only six arrangements matter, so Permuradix uses six ranks.
+
+[Hart, Nelson and Forcade (2012), page 103, equation (3) and §§3.1–3.2](https://bsg.byu.edu/docs/papers/enum3.pdf#page=3) also achieve the minimum. Both methods choose slots for one symbol at a time. Their digit order and place values can differ. The article also discusses crystal structures and symmetry. Its ranking step alone is short.
+
+**The useful difference is where the encoder does work.** Imagine placing four Bs among 60 As. Once the B positions are available, Permuradix adds four terms. The published formula adds a term at each A before the last B, up to 60 terms. Reverse those frequencies and the advantage can reverse too. With the original chess order, the 32 empty squares are left until last, so the prepared encoder needs just 32 terms across all piece types. Reading the input and combining the digits still costs time.
+
+**The same boundary works in both directions.** At each slot, count the ways to leave it empty for this symbol. The encoder adds that count if the slot is taken. The decoder compares against it and subtracts it if the slot is taken. Hart counts the opposite block. For a base of B, the two digits sum to B−1 because the two mask lists are reversals. That identity lets either method use the cheaper sum while preserving its own IDs. It applies to each digit, not necessarily to the entire ID.
+
+**Recommendation.** Keep the compact formulation and the fast path if a fixed inventory and direct indexing solve a real problem. There is no general storage advantage over Hart or demonstrated chess-engine speedup. See [the measurements and audit](Comparison.md).
+
+## Experiments
+
+- **Explorer** displays the two numberings side by side. Select two tiles to exchange them, type an ID, use the arrows or pick a card. For AABB the first symbol chosen is B in both versions. The six IDs run in opposite directions. Try AABC to see what changes with two variable digits. Custom input accepts up to 64 Unicode code points without whitespace.
+- **Tile puzzle** solves all 369,600 arrangements of AAABBBCCCDDD by breadth-first search. Each ID points to one byte holding the fewest adjacent swaps to make three rows of ABCD. A best move reduces that number by one. The longest path to the target under optimal play is 18 moves.
+- **Chessboard** accepts a FEN position and uses only its piece-placement field. It treats empty squares as a symbol, allows illegal placements and assumes the inventory is known at decode time. The initial inventory has exactly 4,634,726,695,587,809,641,192,045,982,323,285,670,400,000 unrestricted arrangements, requiring 142 bits. Other inventories have different ranges.
+
+The tile table has 369,600 bytes of payload versus 16,777,216 bytes for one byte at every possible raw 24-bit address. The 45.4× factor compares direct tables, excluding construction memory and lookup helpers. **A single ID uses 19 bits versus 24**, and both take three bytes if stored individually in whole bytes. AABB similarly uses all IDs 0–5 although a three-bit container can also hold 6 and 7.
+
+The 142-bit chess example does not count legal positions. [Peter Österlund’s legal-position estimate](https://github.com/peterosterlund2/texel/blob/master/doc/numlegal.md) of about 4.824 × 10⁴⁴ implies 149 bits at fixed width, about 1.42 million times the capacity of 128 bits in number of IDs. This is a statistical estimate. Even that position definition omits full game history. [John Tromp’s chess ranking](https://github.com/tromp/ChessPositionRanking) discusses the legality and multiplicity issues.
+
+## Run locally
+
+The browser and the .NET 8 command-line tool preserve the integer order of `MHPrototypes/Assets/Tests/PermuradicSystem.cs`. Use the same inventory to decode. The C# API accepts up to 64 integer symbols and reusable output buffers. Both implementations reject out-of-range IDs.
+
+```powershell
+node project/test.js
+dotnet build project/cli -c Release
+$exe = '.\project\cli\bin\Release\net8.0\Permuradix.exe'
+& $exe rank BACA
+& $exe unrank AABC 5
+& $exe audit AABB
+& $exe check
+& $exe bench
+```
+
+`audit` enumerates inventories with up to one million arrangements and prints both ID columns for at most 24. `check` runs the built-in suite. `bench` times the prepared codecs. The main implementations are [PermutationSpace.cs](project/cli/PermutationSpace.cs) and [permuradix.js](project/permuradix.js).
