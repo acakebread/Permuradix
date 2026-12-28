@@ -29,8 +29,7 @@ let mode, config, space, cakebread, dictionary, current, id, selected, palette;
 let solution, timer, batchStarted = false;
 const proofCache = new Map();
 
-function benchmark() {
-  const inventory = start;
+function benchmark(inventory) {
   const count = 2048;
   const samples = [];
   let state = inventory;
@@ -67,16 +66,22 @@ function benchmark() {
 function showBenchmark() {
   const dialog = $("benchmarkDialog"), results = $("benchmarkResults"), status = $("benchmarkStatus");
   results.hidden = true;
-  status.textContent = "Running the same 2,048 shuffled chess arrangements through each codec…";
+  const inventory = $("benchmarkInventory").value;
+  if (!inventory || [...inventory].length > 64) {
+    status.textContent = "Enter between 1 and 64 Unicode symbols.";
+    dialog.showModal();
+    return;
+  }
+  status.textContent = `Running the same 2,048 arrangements from ${inventory.length}-symbol inventory…`;
   dialog.showModal();
   setTimeout(() => {
     try {
-      const result = benchmark();
+      const result = benchmark(inventory);
       results.innerHTML = "<table><thead><tr><th>Approach</th><th>Work</th><th>ns / arrangement</th></tr></thead><tbody>" +
         result.rows.map(row => `<tr><td>${row.name}</td><td>${row.name === "Hart-compatible rank" ? "rank only" : "rank + unrank + round-trip check"}</td><td>${row.ns.toFixed(0)}</td></tr>`).join("") +
         "</tbody></table><small>All rows used the same prepared inventory and input arrangements. Hart decoding is not included because the browser currently has no independent Hart unrank implementation.</small>";
       results.hidden = false;
-      status.textContent = `Completed ${result.count.toLocaleString()} verified arrangements.`;
+      status.textContent = `Completed ${result.count.toLocaleString()} verified arrangements for ${inventory.length} symbols.`;
     } catch (error) { status.textContent = error.message; }
   }, 20);
 }
