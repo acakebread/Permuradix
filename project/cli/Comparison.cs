@@ -16,7 +16,7 @@ internal static class Comparison
         {
             Console.WriteLine($"Median ns/decode, {rounds} rounds. Same arrangements for both ID orders.");
             Console.WriteLine("                        Cakebread                     Hart");
-            Console.WriteLine("                    Scan  Hybrid  Direct     Ref  Packed  Direct");
+            Console.WriteLine("                    Scan  Hybrid  Direct  Greedy     Ref  Packed  Direct");
         }
         else if (hartStudy)
         {
@@ -82,6 +82,8 @@ internal static class Comparison
                     Validate(board, buffer);
                     space.UnrankByScan(pr[i], buffer);
                     Validate(board, buffer);
+                    space.UnrankGreedy(pr[i], buffer);
+                    Validate(board, buffer);
                     continue;
                 }
                 if (hartStudy) continue;
@@ -95,6 +97,7 @@ internal static class Comparison
             void EncodeHart() { for (int i = 0; i < samples; i++) result[i] = space.RankHart(boards[i]); }
             void DecodeCakebread() { for (int i = 0; i < samples; i++) space.Unrank(pr[i], buffer); }
             void DecodeHart() { for (int i = 0; i < samples; i++) space.UnrankHart(hart[i], buffer); }
+            void DecodeGreedy() { for (int i = 0; i < samples; i++) space.UnrankGreedy(pr[i], buffer); }
             if (paired)
             {
                 Console.WriteLine($"{label,-16}{Pair(EncodeCakebread, EncodeHart)}  {Pair(DecodeCakebread, DecodeHart)}");
@@ -112,6 +115,7 @@ internal static class Comparison
                 () => { for (int i = 0; i < samples; i++) space.UnrankByScan(pr[i], buffer); },
                 () => { for (int i = 0; i < samples; i++) space.UnrankHybrid(pr[i], buffer); },
                 DecodeCakebread,
+                DecodeGreedy,
                 DecodeReference,
                 () => { for (int i = 0; i < samples; i++) space.UnrankHartDirect(hart[i], buffer); },
                 DecodeHart

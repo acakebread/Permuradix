@@ -19,6 +19,8 @@ internal static class Audit
                 space.UnrankByScan(id, expected);
                 space.Unrank(id, actual);
                 CheckInverse(expected, actual);
+                space.UnrankGreedy(id, actual);
+                CheckInverse(expected, actual);
                 if (space.Rank(actual) != id) throw new InvalidOperationException("Boundary rank mismatch.");
                 tests++;
             }
@@ -61,6 +63,8 @@ internal static class Audit
                 space.UnrankByScan(original, copy);
                 CheckInverse(items, copy);
                 space.Unrank(original, copy);
+                CheckInverse(items, copy);
+                space.UnrankGreedy(original, copy);
                 CheckInverse(items, copy);
                 var hart = space.HartReferenceRank(items);
                 CheckHart(space, items, hart, copy);
@@ -117,6 +121,8 @@ internal static class Audit
             space.UnrankByScan(p, copy);
             CheckInverse(items, copy);
             space.Unrank(p, copy);
+            CheckInverse(items, copy);
+            space.UnrankGreedy(p, copy);
             CheckInverse(items, copy);
             CheckHart(space, items, h, copy);
             count++;

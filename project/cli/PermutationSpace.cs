@@ -128,6 +128,15 @@ public sealed partial class PermutationSpace
         PlaceDigits(digits, output);
     }
 
+    internal void UnrankGreedy(BigInteger id, Span<int> output)
+    {
+        if (id < 0 || id >= Size) throw new ArgumentOutOfRangeException(nameof(id));
+        if (output.Length != Length) throw new ArgumentException("Wrong output length.");
+        Span<ulong> digits = stackalloc ulong[groups.Length];
+        SplitDigits(id, digits);
+        PlaceDigitsGreedy(digits, output);
+    }
+
     private void SplitDigits(BigInteger id, Span<ulong> digits)
     {
         if (chunks.Length == 0) return;

@@ -63,6 +63,31 @@ public sealed partial class PermutationSpace
         return mask | (1UL << (slots - 1 - (int)rank));
     }
 
+    // Reference combinadic unranking. This is the direct mathematical
+    // specification: choose the greatest x with C(x,count) <= rank.
+    // It deliberately scans thresholds so the optimized lookup path can be
+    // checked independently of its bucket table.
+    private static ulong GreedySubset(ulong rank, int slots, int count)
+    {
+        ulong mask = 0;
+        int upper = slots - 1;
+        while (count > 1)
+        {
+            if (rank == 0)
+                return mask | (((1UL << count) - 1) << (slots - count));
+
+            int x = count - 1;
+            while (x < upper && Choose[x + 1, count] <= rank)
+                x++;
+
+            mask |= 1UL << (slots - 1 - x);
+            rank -= Choose[x, count];
+            upper = x - 1;
+            count--;
+        }
+        return mask | (1UL << (slots - 1 - (int)rank));
+    }
+
     private static readonly byte[] BytePositions = BuildBytePositions();
 
     private static byte[] BuildBytePositions()
@@ -119,6 +144,29 @@ public sealed partial class PermutationSpace
             int count = holes ? slots - group.Count : group.Count;
             ulong rank = holes ? group.Radix - 1 - digits[i] : digits[i];
             ulong mask = DirectSubset(rank, slots, count);
+            if (slots != Length) mask = Deposit(mask, available);
+            if (holes) mask ^= available;
+            available ^= mask;
+            slots -= group.Count;
+            for (; mask != 0; mask &= mask - 1)
+                output[BitOperations.TrailingZeroCount(mask)] = group.Value;
+        }
+    }
+
+    // Independent reference placement using the literal greedy inverse.
+    internal void PlaceDigitsGreedy(ReadOnlySpan<ulong> digits, Span<int> output)
+    {
+        if (Length == 0) return;
+        output.Fill(groups[0].Value);
+        ulong available = AllSlots;
+        int slots = Length;
+        for (int i = groups.Length - 1; i > 0; i--)
+        {
+            var group = groups[i];
+            bool holes = 2 * group.Count > slots;
+            int count = holes ? slots - group.Count : group.Count;
+            ulong rank = holes ? group.Radix - 1 - digits[i] : digits[i];
+            ulong mask = GreedySubset(rank, slots, count);
             if (slots != Length) mask = Deposit(mask, available);
             if (holes) mask ^= available;
             available ^= mask;
