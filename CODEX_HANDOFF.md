@@ -1,4 +1,14 @@
-# Codex handoff: Enumlib.jl multinomial codec
+# Enumlib.jl multinomial codec handoff
+
+## Current submission v2
+
+The public API regression described below was fixed in `5e590f2`. The current local candidate is `3cdb9f0` on `faster-multinomial-codec`, tagged `submission/enumlib-multinomial-v2`. The [versioned submission](submissions/Enumlib.jl/README.md) includes both Git snapshots, reproducible benchmarks, a compatibility check and the [PR draft](submissions/Enumlib.jl/PR_BODY.md). No submission has been sent.
+
+The candidate completed 98,304 verified round trips in 26.8 ms versus 364.9 ms upstream. Eight FCC jobs with default resource checks took 3.61 s versus 5.97 s. All measured IDs and ordered output checksums matched. See the linked submission for the exact scope and test results.
+
+## Historical notes for the superseded patch b1269c5
+
+The findings, instructions and status below applied to the original experiment. Use the separate checkout procedure in the current submission to reproduce the comparison.
 
 Andrew wants a real, ID-compatible speedup in enumlib, then a PR under his name. The current local patch is **not ready to submit**. Full enumeration got faster. Public encode/decode did not. Some public timings got worse.
 

@@ -1,0 +1,76 @@
+Enumlib.jl submission v2
+Julia 1.13.5, Windows, znver2, one Julia thread
+Upstream 9d4034229a8b18a6ef5835fa844e386297eb17a2
+Candidate 3cdb9f06388e05de28af44fd19d404aa36c1fab9
+Local paths omitted. All timings exclude Julia startup and compilation.
+
+[codec_batch.jl, alternating runs, ms]
+Compared the candidate to 9d4034229a8b18a6ef5835fa844e386297eb17a2
+Exhaustive ID comparisons: 247929
+Matched all 24,576 benchmark inputs
+Ordered survivors matched in all six crossing-out cases
+1536 round trips, median ms 5.594950000000001 -> 0.42579999999999996
+base [5.5963, 5.5831, 5.5965, 5.5936, 5.5731, 5.5713, 5.5966, 5.5442, 5.6035, 16.5037]
+candidate [0.4273, 0.4246, 0.426, 0.4256, 0.4251, 0.4292, 0.4251, 0.4273, 0.4278, 0.4225]
+24576 round trips, median ms 90.74045000000001 -> 6.6658
+base [90.8129, 95.2204, 90.127, 90.4199, 110.4748, 90.6268, 91.7591, 91.3172, 90.668, 90.4934]
+candidate [6.7642, 6.6884, 6.7008, 9.0307, 6.7345, 6.6432, 6.6287, 6.5453, 6.5455, 6.6147]
+98304 round trips, median ms 364.86635 -> 26.76245
+base [365.0247, 364.5017, 364.708, 369.3843, 362.6292, 368.2208, 367.3135, 362.3941, 366.1676, 361.1604]
+candidate [27.6704, 26.1362, 26.4331, 27.1657, 26.1755, 26.9722, 26.5527, 27.2779, 26.129, 27.19]
+
+[bench/speedups/multinomial.jl, upstream]
+Julia 1.13.5 on znver2, threads = 1
+
+Public API, median of 9 batches of 4096 shuffled colorings
+8/8 hash (ns = 401.9, bytes = 96.0) unhash (ns = 1459.7, bytes = 480.0) verified round trip (ns = 1853.2, bytes = 576.0)
+15/17 hash (ns = 1396.4, bytes = 96.0) unhash (ns = 9919.9, bytes = 848.0) verified round trip (ns = 11281.4, bytes = 944.0)
+4/4/4 hash (ns = 285.2, bytes = 96.0) unhash (ns = 963.7, bytes = 720.0) verified round trip (ns = 1263.0, bytes = 816.0)
+6/6/6 hash (ns = 530.5, bytes = 96.0) unhash (ns = 2334.6, bytes = 752.0) verified round trip (ns = 2877.3, bytes = 848.0)
+4/20 hash (ns = 179.5, bytes = 96.0) unhash (ns = 1238.5, bytes = 448.0) verified round trip (ns = 1431.9, bytes = 544.0)
+10/10 hash (ns = 571.0, bytes = 96.0) unhash (ns = 2703.5, bytes = 800.0) verified round trip (ns = 3256.2, bytes = 896.0)
+FCC 1:1, median of 5 runs, resource check skipped
+FCC 14 multinomial 3610 structures 40.7 ms
+FCC 16 multinomial 18425 structures 465.3 ms
+FCC 16 auto 18425 structures 443.0 ms
+
+[bench/speedups/multinomial.jl, candidate]
+Julia 1.13.5 on znver2, threads = 1
+
+Public API, median of 9 batches of 4096 shuffled colorings
+8/8 hash (ns = 75.2, bytes = 0.0) unhash (ns = 120.3, bytes = 80.0) verified round trip (ns = 189.5, bytes = 80.0)
+15/17 hash (ns = 155.1, bytes = 0.0) unhash (ns = 176.7, bytes = 96.0) verified round trip (ns = 342.3, bytes = 96.0)
+4/4/4 hash (ns = 121.0, bytes = 0.0) unhash (ns = 133.8, bytes = 80.0) verified round trip (ns = 257.2, bytes = 80.0)
+6/6/6 hash (ns = 179.4, bytes = 0.0) unhash (ns = 194.6, bytes = 80.0) verified round trip (ns = 390.9, bytes = 80.0)
+4/20 hash (ns = 61.5, bytes = 0.0) unhash (ns = 83.4, bytes = 80.0) verified round trip (ns = 161.8, bytes = 80.0)
+10/10 hash (ns = 100.5, bytes = 0.0) unhash (ns = 119.1, bytes = 80.0) verified round trip (ns = 238.3, bytes = 80.0)
+FCC 1:1, median of 5 runs, resource check skipped
+FCC 14 multinomial 3610 structures 10.3 ms
+FCC 16 multinomial 18425 structures 87.0 ms
+FCC 16 auto 18425 structures 89.1 ms
+
+[default_batch.jl, upstream, resource checks enabled]
+Julia 1.13.5, znver2, threads = 1
+
+(2, 4) (5, "a3020b694f4931d2") median ms 3.172 samples [9.162, 3.029, 3.138, 3.172, 3.209]
+(2, 8) (94, "b5b5635f3611f6c9") median ms 56.129 samples [57.712, 56.129, 54.872, 54.727, 60.129]
+(2, 12) (1552, "5f7262b490706b39") median ms 283.674 samples [283.674, 304.231, 236.826, 234.718, 299.433]
+(2, 14) (3610, "ce483cd8c2112981") median ms 190.484 samples [181.672, 143.806, 197.746, 212.686, 190.484]
+(2, 16) (18425, "255f9a652898211a") median ms 1613.457 samples [1614.336, 1585.765, 1613.457, 1577.039, 1659.84]
+(2, 18) (75498, "1c9f48419ff84c5e") median ms 2627.359 samples [2627.359, 2599.32, 2626.535, 2706.55, 2632.162]
+(3, 9) (1061, "43240cc06dd0a87") median ms 52.895 samples [62.354, 49.918, 52.895, 51.973, 84.657]
+(3, 12) (47126, "d5403d9fa5140531") median ms 1132.601 samples [1132.601, 1128.633, 1166.937, 1199.132, 1102.606]
+Batch median ms 5968.871 samples [5968.871, 5870.831, 5952.406, 6039.998, 6032.52]
+
+[default_batch.jl, candidate, resource checks enabled]
+Julia 1.13.5, znver2, threads = 1
+
+(2, 4) (5, "a3020b694f4931d2") median ms 3.277 samples [9.344, 3.333, 2.967, 3.277, 3.159]
+(2, 8) (94, "b5b5635f3611f6c9") median ms 54.638 samples [70.226, 54.253, 62.593, 54.638, 53.082]
+(2, 12) (1552, "5f7262b490706b39") median ms 254.098 samples [267.269, 248.2, 254.098, 256.687, 252.772]
+(2, 14) (3610, "ce483cd8c2112981") median ms 137.735 samples [115.462, 130.825, 139.107, 137.735, 138.759]
+(2, 16) (18425, "255f9a652898211a") median ms 1217.899 samples [1236.044, 1233.976, 1206.784, 1217.899, 1208.122]
+(2, 18) (75498, "1c9f48419ff84c5e") median ms 1196.08 samples [1196.08, 1188.263, 1207.22, 1184.474, 1200.553]
+(3, 9) (1061, "43240cc06dd0a87") median ms 45.931 samples [46.771, 60.066, 45.804, 45.523, 45.931]
+(3, 12) (47126, "d5403d9fa5140531") median ms 689.946 samples [694.24, 686.554, 689.946, 689.456, 709.274]
+Batch median ms 3608.519 samples [3635.436, 3605.47, 3608.519, 3589.689, 3611.652]
