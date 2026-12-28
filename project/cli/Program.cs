@@ -4,9 +4,9 @@ using System.Text;
 Console.OutputEncoding = Encoding.UTF8;
 try
 {
-    if (args is ["bench"] or ["bench", "paired"])
+    if (args is ["bench"] or ["bench", "paired" or "hart"])
     {
-        Comparison.Run(paired: args.Length == 2);
+        Comparison.Run(paired: args is [_, "paired"], hartStudy: args is [_, "hart"]);
         return 0;
     }
     if (args is ["audit", _])
@@ -32,7 +32,7 @@ try
         Console.WriteLine($"ID {id} of 0..{space.Size - 1} ({space.Bits} bits)");
         return 0;
     }
-    Console.Error.WriteLine("Usage: Permuradix [lex]rank SEQUENCE | [lex]unrank INVENTORY ID | audit INVENTORY | check | bench [paired]");
+    Console.Error.WriteLine("Usage: Permuradix [lex]rank SEQUENCE | [lex]unrank INVENTORY ID | audit INVENTORY | check | bench [paired|hart]");
     return 2;
 }
 catch (Exception error) when (error is ArgumentException or FormatException)

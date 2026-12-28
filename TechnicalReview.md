@@ -1,0 +1,199 @@
+# Permuradix · Fast, reversible IDs for arrangements with repeated symbols
+
+**Technical review for feedback · v0.2.2 · December 2026**
+
+**Question.** Can an existing system that numbers arrangements of a fixed set of pieces run faster while keeping every stored number valid?
+
+**Finding.** Yes, on some workloads. The Cakebread prototype adds a term at each position a piece occupies. On shuffled chess material, using this idea cut the time to produce the **same Hart ID** from 1,815 to 1,288 ns with both implementations already using the same arithmetic optimisations. With 60 copies of the selected piece in 64 positions, Hart’s original sum was quicker than the occupied-position sum. For decoding, a simple packed implementation of Hart’s scan beat the more elaborate decoder on several tests.
+
+**Recommendation.** Use the technique where a dense integer directly addresses a large table. For existing data, preserve the numbering and choose the cheaper calculation. The evidence supports an implementation improvement for some inputs. It establishes neither a new compression limit nor a universally faster ordering.
+
+## What was already known?
+
+“Cakebread” names the ordering used in the original Permuradix prototype. “Hart” below means the numbering defined by Hart, Nelson and Forcade in 2012. A numbering specifies which integer to return. Several algorithms can return that integer.
+
+| Source | What it establishes |
+|---|---|
+| [Cover, *Enumerative Source Encoding* (1973), p. 74, Proposition 2 and Example 2](https://isl.stanford.edu/~cover/papers/transIT/0073cove.pdf#page=2) | Direct indexing by counting preceding prefixes. The fixed-weight binary example gives the occupied-position calculation used in a Cakebread digit. Cover cites earlier work. |
+| [Hart, Nelson & Forcade, *Generating derivative structures at a fixed concentration* (2012), pp. 103–104, equations 1–4 and §§3.1–3.2](https://bsg.byu.edu/docs/papers/enum3.pdf#page=3) | The full multiset construction, consecutive IDs, a sum over zero positions, and a direct inverse. The authors also address crystal symmetries, a separate problem. |
+| [Original Fortran enumlib, index calculation](https://github.com/msg-byu/enumlib/blob/4d53986f0be93d6edacfacae2b181e74da9a0433/src/labeling_related.f90#L853-L925) | Builds a mask for each colour and counts ones in suffixes at zeros. The outer routine adds one for array indexing. |
+| [Hart’s Julia successor, Enumlib.jl, multinomial_hash](https://github.com/glwhart/Enumlib.jl/blob/9d4034229a8b18a6ef5835fa844e386297eb17a2/src/algorithms/multinomial.jl#L78-L120) | Already sums a binomial coefficient at each occupied position, counting slots from the left. This appears in the [May 2026 implementation](https://github.com/glwhart/Enumlib.jl/blob/300a749195407e0c2e639c609926485681af785b/src/algorithms/multinomial.jl#L64-L82). Its digit order can differ from the paper’s. |
+
+**What was transferred in this study?** The optimised C# Hart encoder deliberately reuses the prototype’s occupied-position calculation. A subtraction restores the paper’s digit values. The shared 64-bit masks, grouping of digits into machine words and accelerated placement were added in Permuradix. Those implementation details are absent from the cited paper’s recipe. The public Julia code shows the occupied-position idea was also used elsewhere. No claim of historical priority is needed to test its value.
+
+## Why the range is minimal
+
+Fix the symbol counts, the order in which symbols are processed and the order of the slots. For each symbol choose its `k` positions among the `m` remaining slots. There are `R = C(m,k)` choices, where `C` is the binomial coefficient. Use `C(m,k) = 0` when k exceeds m. This choice is one digit with base `R`. Remove those slots and repeat. The last symbol fills the remainder.
+
+Multiplying the bases cancels the intermediate factorials and gives exactly
+
+```text
+N = C(n,k₁) × C(n−k₁,k₂) × … = n! / (k₁! × k₂! × …)
+```
+
+Each arrangement gives a unique list of choices. Conversely, every valid list fills the slots in exactly one way. Repeated division with remainder recovers the digits from any ID in `0…N−1`. A smaller range must assign the same ID to two arrangements. Neither encoder generates earlier permutations or compacts a sparse table.
+
+For `AABB`, six IDs suffice. Storing a single ID still takes three bits at fixed width, leaving bit patterns 6 and 7 unused. A decoder must know the inventory and numbering convention. Include their cost if they vary between records.
+
+### How the same digit can be calculated two ways
+
+Write a one at each position selected for the current symbol. Read the mask from the left. At any position, let `r` be the number of slots strictly to its right and `t` the number of ones still to place **including** the current position.
+
+- **Cakebread** adds `C(r,t)` at a one. This counts all completions that would have put a zero there instead.
+- **Hart 2012** adds `C(r,t−1)` at a zero while `t > 0`. This counts all completions that would have put a one there instead.
+
+Every other mask differs first at exactly one position. It contributes to exactly one sum. Therefore **`d + h = R − 1`** for Cakebread digit `d` and Hart digit `h`. For `0101` the values are `C(2,2) + C(0,1) = 1` and `C(3,1) + C(1,0) = 4`.
+
+The Julia implementation sums `C(p,j)` for the j-th one from the left at zero-based slot p. This is the Cakebread digit of the **reversed mask**. Reversing slots and reversing rank order have different effects.
+
+| Word with B selected | Mask | Cakebread | Hart 2012 | Julia formula with B first |
+|---|---|---:|---:|---:|
+| AABB | 0011 | 0 | 5 | 5 |
+| ABAB | 0101 | 1 | 4 | 4 |
+| ABBA | 0110 | 2 | 3 | 2 |
+| BAAB | 1001 | 3 | 2 | 3 |
+| BABA | 1010 | 4 | 1 | 1 |
+| BBAA | 1100 | 5 | 0 | 0 |
+
+The middle two rows catch a compatibility error that the endpoints miss. The Julia column is derived from the source formula with B designated colour 0.
+
+### Where the whole numbers differ
+
+For `BACA`, the C mask is `0010`. Removing C leaves BAA, so the B mask is `100`. Their bases are 4 and 3.
+
+| Order | Calculation | ID |
+|---|---|---:|
+| Cakebread | First choice most significant, `1 × 3 + 2` | 5 |
+| Hart 2012 | First choice least significant, `2 + 4 × 0` | 2 |
+| Dictionary | Six words beginning with A, then BAAC | 7 |
+
+Complementing the entire Cakebread ID would give `11 − 5 = 6`. To recover 2, change the place values too. Once place values match, complementing every digit in a block of base product P is equivalent to one subtraction `P − 1 − block`. The all-maximum digit string represents P−1.
+
+The order can matter for access. Fixing the C position in Cakebread order gives three consecutive IDs. In Hart order they are four apart. Dictionary order makes each word prefix contiguous. Its independent algorithm assigns the next symbol with c copies a block of `W × c / m` of the W remaining words. The decoder selects the block containing the ID and subtracts its start. All three orders fill the same range. None promises that consecutive words differ by just one adjacent swap.
+
+## Which change buys speed?
+
+The next two timing tables compare local C# implementations. For every input, the first five encoders return **exactly the same Hart 2012 ID**. The last column returns Cakebread IDs. The benchmark selects symbols in descending character order, so B comes before A. The two chess tests use `.` or `~` for empty squares to put them last or first.
+
+| Encoder | Change being tested |
+|---|---|
+| Ref | Paper’s zero sum and a temporary digit array. Combine one digit at a time using `BigInteger`. This reference already uses masks, population counts and a binomial table. |
+| Wide | Same zero sum. Visit groups in the order needed to combine them immediately, removing the temporary digit array. |
+| Zeros | Same traversal and zero sum. Combine consecutive digits in a 64-bit word while the product of their bases fits. Use wide arithmetic only between blocks. |
+| Ones | Same packing. Visit occupied slots and complement once per block to preserve Hart IDs. |
+| Small | Choose the less frequent bit for each digit. For dense groups, rank the available positions left unoccupied. Flipping eligible bits reverses mask order, giving the Hart digit directly. |
+| PR | Prepared Cakebread encoder using occupied slots and packing, in the prototype’s order. |
+
+### Encoding time in nanoseconds per arrangement
+
+| Inventory | Ref | Wide | Zeros | Ones | Small | PR |
+|---|---:|---:|---:|---:|---:|---:|
+| AABB | 63 | 70 | 62 | 54 | 48 | 50 |
+| 12 tiles | 180 | 177 | 141 | 118 | 109 | 109 |
+| 4 B, 60 A | 611 | 612 | 610 | 539 | 535 | 532 |
+| 60 B, 4 A | 550 | 549 | 543 | 611 | 540 | 605 |
+| 32 B, 32 A | 545 | 550 | 450 | 464 | 484 | 571 |
+| 15 B, 17 A | 314 | 311 | 307 | 305 | 297 | 295 |
+| Chess, empties last | 2,614 | 2,606 | 1,815 | 1,288 | 1,272 | 1,247 |
+| Chess, empties first | 1,756 | 1,800 | 1,163 | 992 | 1,048 | 987 |
+| 64 distinct | 8,731 | 8,649 | 3,218 | 1,446 | 1,516 | 1,490 |
+
+**Chess, empties last.** Removing the temporary array changed little. Packing reduced time by 30% (2,606 → 1,815 ns). Switching to occupied positions then saved a further 29% (1,815 → 1,288 ns). Together these changes roughly halved the reference time. The 41 ns gap between Ones and PR is much smaller than either improvement.
+
+**Why the result reverses.** With four Bs among 60 As, the ones calculation visits four positions, while the zero formula can visit 60. With 60 Bs the zero formula visits at most four positions. Small adapts and stays near the faster choice on both extremes. Reading and checking all 64 symbols still takes time. The mix of 15 silver and 17 platinum atoms in the paper’s example has little to gain from choosing a side.
+
+**Timing variation.** With 32 of each symbol, the three PR process medians ranged from 430 to 584 ns. That spread exceeds the apparent gap between PR and Ones. On chess material with empties last, the three Zeros medians were 1,800–1,840 ns and the three Ones medians were 1,238–1,315 ns. The evidence for the latter difference is stronger.
+
+### Decoding time in nanoseconds per arrangement
+
+| Inventory | Ref | Zeros | Ones | PR |
+|---|---:|---:|---:|---:|
+| AABB | 60 | 36 | 41 | 39 |
+| 12 tiles | 205 | 124 | 133 | 131 |
+| 4 B, 60 A | 132 | 108 | 149 | 162 |
+| 60 B, 4 A | 175 | 150 | 152 | 152 |
+| 32 B, 32 A | 475 | 359 | 346 | 351 |
+| 15 B, 17 A | 209 | 184 | 181 | 179 |
+| Chess, empties last | 1,636 | 1,177 | 1,290 | 1,259 |
+| Chess, empties first | 1,647 | 1,255 | 1,256 | 1,269 |
+| 64 distinct | 7,013 | 3,074 | 4,150 | 4,142 |
+
+Ref and Zeros both scan available slots, testing the size of the block that starts with a one. Zeros unpacks several digits per wide division. Ones reverses the packed digits and uses the same placement routine as PR. Small produces standard Hart IDs and can use either Hart decoder.
+
+**For this machine, try the packed direct decoder first.** On the chess inventory with empties last, it took 1,177 ns against 1,290 ns for the shared decoder. With four Bs it took 108 ns against 149 ns. The shared decoder won narrowly at 32 of each. The best encoder and decoder can be chosen separately.
+
+**Scaling.** With prepared masks and table lookups, the occupied sum visits each selected copy once. A scan across remaining slots for each of g groups can take up to `O(n × g)` slot tests. The shared decoder scans only when `m ≤ 8k`. Otherwise it recovers each occupied ordinal by finding the largest x with `C(x,j) ≤ residual`, subtracting that term and lowering the upper bound. The last two ordinals have direct formulas. A bit-deposit instruction (PDEP) maps those ordinals into free slots, with a portable fallback. The 64-slot limit bounds searches to six binary decisions per ordinal. This bound concerns slot work. Wider inventories would require new representations, and arithmetic costs grow with ID width.
+
+## Where it could pay off
+
+### 1. Puzzle solvers and exact search tables · demonstrated
+
+A 4 × 3 board with three copies of each of A, B, C and D has `220 × 84 × 20 = 369,600` states. Breadth-first search from three rows of ABCD gives the minimum number of horizontal or vertical swaps to solve every board. The maximum is 18 moves. A packed 24-bit word makes moves cheap. A dense rank addresses the distance table. No inverse is needed in the search loop.
+
+| Address used for one distance byte | Table storage | Median time to build every distance |
+|---|---:|---:|
+| Dense Cakebread ID | 369,600 bytes | 64.8 ms |
+| Raw 24-bit board | 16,777,216 bytes | 73.6 ms |
+| JavaScript Map keyed by board | 369,600 entries, memory unmeasured | 204.7 ms |
+
+The raw array uses **45.4 times as many bytes** as the dense distance table. In the benchmark both arrays reserve zero for unseen states. The dense address calculation uses 24,576 bytes of precomputed lookup tables. All three use a 1,478,400-byte queue. These counts exclude runtime overhead. Dense and raw build times overlapped across trials. A single board ID needs 19 bits instead of 24, and both occupy three whole bytes individually.
+
+**Next test.** Try a larger pattern database where the raw array exceeds the memory budget. Compare construction time, resident memory and lookups per second. If only a small fraction of arrangements are reachable, measure a sparse map too. The dense range covers all arrangements with those counts, including any unreachable states.
+
+### 2. Crystal enumeration · strongest external candidate
+
+The [Fortran labelling routine](https://github.com/msg-byu/enumlib/blob/4d53986f0be93d6edacfacae2b181e74da9a0433/src/labeling_related.f90#L897-L925) and [tree location routine](https://github.com/msg-byu/enumlib/blob/4d53986f0be93d6edacfacae2b181e74da9a0433/src/tree_class.f90#L478-L498) both count the ones remaining in a suffix at every zero. For a mask of 60 zeros followed by four ones, these suffixes span `64 + 63 + … + 5 = 2,070` elements. This counts work expressed in the source. Actual compiler output may differ.
+
+The first change to try keeps the published formula and needs no bit instructions.
+
+```text
+remaining = number of ones in this mask
+digit = 0
+for i from 1 through m:
+    if remaining == 0: break
+    if mask[i] == 1:
+        remaining -= 1
+    else:
+        digit += C(m - i, remaining - 1)
+return digit
+```
+
+A running count makes one pass over the mask instead of potentially quadratic recounting. Preserve the outer Fortran routine’s one-based offset. Profile representative runs first, then compare exact indices, representative structures, allocations and total enumeration time. Symmetry handling can dominate.
+
+For [Julia’s inverse](https://github.com/glwhart/Enumlib.jl/blob/9d4034229a8b18a6ef5835fa844e386297eb17a2/src/algorithms/multinomial.jl#L149-L201), chosen positions are recovered in strictly decreasing order and then sorted. Write them into their final array positions from the end, reuse the buffer and bound the next search by the previous choice. Compare a descending scan with binary search. Keep Julia’s left-to-right orientation. The [recursive stabiliser path](https://github.com/glwhart/Enumlib.jl/blob/9d4034229a8b18a6ef5835fa844e386297eb17a2/src/algorithms/recursive_stabilizer.jl#L130-L139) already steps to the next subset. Direct random access is most valuable where the application genuinely jumps between IDs.
+
+### 3. Compressed bitmaps · test the construction step
+
+[SDSL’s RRR block encoder](https://github.com/simongog/sdsl-lite/blob/c32874cb2d8524119f25f3b501526fe692df29f4/include/sdsl/rrr_helper.hpp#L304-L335) already uses a fixed-weight rank. It shifts through bits until the word becomes zero. For sparse machine-word blocks, try jumping between set bits. With bit zero visited first and p the current bit index, add `C(n−1−p,k)` before decrementing k. Preserve the existing bit orientation, block class and offset. Compare byte-for-byte output and construction throughput across densities. Faster construction alone would give no evidence of faster queries.
+
+### 4. Chess tablebases · limited opportunity
+
+[Stockfish’s Syzygy probe](https://github.com/official-stockfish/Stockfish/blob/bdd7e18ed883af61cb429931b0ee4e4a908ec05c/src/syzygy/tbprobe.cpp#L1036-L1064) already sums binomial terms at occupied squares and multiplies by group weights. One experiment would replace the loop counting earlier groups’ squares below a square with a population count on their bit mask. Update the mask only after the whole group. Preserve symmetry transforms, pawn offsets and file numbering. Groups are tiny. Require identical indices and a measurable gain in complete tablebase probes before adopting it.
+
+The chess test here shuffles starting material, including illegal placements. Its known inventory needs 142 bits. A separate [statistical estimate of legal chess positions](https://github.com/peterosterlund2/texel/blob/master/doc/numlegal.md) of about 4.82 × 10⁴⁴ implies 149 bits at fixed width under that definition. The evidence rules against targeting 128 bits for all chess states. Neither experiment measures engine search speed.
+
+## Reproduction and review
+
+The Permuradix v0.2.2 source bundle includes the original console results in `project/results/hart.txt` and `project/results/puzzle.txt`. The C# variants are in `project/cli/HartComparison.cs`. Use a .NET 8 SDK and Node.js. Run the following from the repository root in PowerShell.
+
+```powershell
+$env:DOTNET_TieredCompilation = '0'
+dotnet build project/cli -c Release
+$exe = '.\project\cli\bin\Release\net8.0\Permuradix.exe'
+& $exe check
+& $exe audit AABC
+1..3 | ForEach-Object { & $exe bench hart }
+node project/test.js
+1..3 | ForEach-Object { node project/bench-puzzle.js }
+```
+
+- **Correctness.** Independent dictionary traversal checks all 369,600 tile layouts, collisions, gaps, inverses and exact agreement of the Hart variants. The suite checks ID 10 from the paper’s Figure 4 and 4,464 additional cases through 64 slots. The JavaScript test checks every puzzle edge and the occupied, running-count and Julia formulas for all 131,070 masks of lengths 1 through 16. The benchmark checks each storage method against every distance from the browser solver before timing.
+- **C# experiment.** AMD Ryzen 9 3950X, .NET 8.0.34 Release, PDEP available. Each process reuses 8,192 shuffled inputs per inventory (seed 4416). One warm-up per method, then 11 timed batches per method in rotating order. Timings include reading and validating the input during encoding. Inventory preparation, input generation and result verification are outside the timer. Decoders reuse output buffers. The two chess rows use different symbol priorities for empty squares.
+- **Puzzle experiment.** Node.js 26.15.0, nine builds per method in rotating order after verification. Timings include table and queue allocation and traversal, with the address helpers already prepared. Both experiments report the median of three process medians. Small differences may vary with hardware, code generation and system load. These are local measurements.
+- **Scope.** The proposals for the three external applications come from source inspection. No upstream project was modified or benchmarked.
+
+## Feedback requested
+
+1. Is there an earlier reference for this exact combination of mask orientation, symbol priority and place values, or for complementing a whole packed block?
+2. Which applications spend enough time converting between arrangements and IDs to justify a compatible implementation change?
+3. Can an independent implementation reproduce the sparse and dense crossover, especially on a different CPU or with already prepared piece masks?

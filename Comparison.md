@@ -1,5 +1,7 @@
 # What is faster, and why?
 
+The [v0.2.2 technical review](TechnicalReview.md) measures packing separately from the occupied-slot sum. It also tests a packed version of the paper's direct decoder and compares three ways to store the puzzle distance table.
+
 ## Matched optimisations in v0.2.1
 
 **No consistent speed or storage advantage emerged for Cakebread over Hart.** The [optimised Hart implementation](project/cli/HartComparison.cs) now uses the same symbol priority, slot masks, subset sums, 64-bit groups of digits and placement routine as Cakebread. It processes the groups in reverse significance and reverses the digit values with a single subtraction per group. These changes preserve the exact IDs from [Hart, Nelson and Forcade, §§3.1–3.2](https://bsg.byu.edu/docs/papers/enum3.pdf#page=3). The direct implementation stays in the tests as an independent reference.

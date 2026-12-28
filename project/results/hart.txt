@@ -1,0 +1,51 @@
+.NET 8.0.34, 8192 shuffles per batch
+PDEP hardware = True
+Median ns/op, 11 rounds. All Hart methods preserve identical IDs.
+                                     Encode                                    Decode
+                     Ref    Wide   Zeros    Ones   Small      PR     Ref   Zeros    Ones      PR
+AABB                  63      71      62      54      48      50      61      36      41      39
+Tiles                180     177     141     118     109     109     210     127     138     138
+4 B / 60 A           611     612     610     539     535     532     134     108     148     161
+60 B / 4 A           550     549     543     611     541     605     178     150     152     153
+32 B / 32 A          545     550     450     464     484     571     475     363     346     351
+Chess . last        2658    2678    1840    1315    1337    1278    1721    1188    1291    1284
+Chess ~ first       1943    2005    1244    1348    1268    1272    2025    1480    1502    1539
+64 distinct         8830    8741    3259    1506    1578    1551    7070    3228    4246    4191
+15 B / 17 A          314     311     307     305     298     295     209     184     180     179
+Ref = direct formula. Wide = fused direct. Zeros = packed direct.
+Ones = packed complementary with hybrid decode.
+Small = rank the less frequent bit. PR = Cakebread order for context.
+.NET 8.0.34, 8192 shuffles per batch
+PDEP hardware = True
+Median ns/op, 11 rounds. All Hart methods preserve identical IDs.
+                                     Encode                                    Decode
+                     Ref    Wide   Zeros    Ones   Small      PR     Ref   Zeros    Ones      PR
+AABB                  65      70      62      60      56      57      60      36      41      39
+Tiles                203     189     156     139     133     131     205     124     133     130
+4 B / 60 A           460     466     459     382     377     378     132     108     149     162
+60 B / 4 A           542     545     536     605     533     604     175     150     151     151
+32 B / 32 A          551     550     497     502     578     584     476     359     347     353
+Chess . last        2598    2606    1800    1238    1244    1243    1617    1163    1275    1259
+Chess ~ first       1695    1747    1151     978    1031     977    1623    1227    1234    1254
+64 distinct         8687    8649    3210    1421    1512    1490    6922    3071    4150    4090
+15 B / 17 A          315     313     308     305     297     297     209     184     184     179
+Ref = direct formula. Wide = fused direct. Zeros = packed direct.
+Ones = packed complementary with hybrid decode.
+Small = rank the less frequent bit. PR = Cakebread order for context.
+.NET 8.0.34, 8192 shuffles per batch
+PDEP hardware = True
+Median ns/op, 11 rounds. All Hart methods preserve identical IDs.
+                                     Encode                                    Decode
+                     Ref    Wide   Zeros    Ones   Small      PR     Ref   Zeros    Ones      PR
+AABB                  63      70      61      53      47      50      58      36      40      39
+Tiles                175     173     138     116     107     107     201     124     131     131
+4 B / 60 A           617     618     614     543     540     538     131     108     150     162
+60 B / 4 A           550     550     543     614     540     608     174     150     152     152
+32 B / 32 A          542     548     443     446     430     430     457     358     342     341
+Chess . last        2614    2587    1815    1288    1272    1247    1636    1177    1290    1255
+Chess ~ first       1756    1800    1163     992    1048     987    1647    1255    1256    1269
+64 distinct         8731    8578    3218    1446    1516    1479    7013    3074    4137    4142
+15 B / 17 A          253     250     248     243     230     229     203     184     181     178
+Ref = direct formula. Wide = fused direct. Zeros = packed direct.
+Ones = packed complementary with hybrid decode.
+Small = rank the less frequent bit. PR = Cakebread order for context.

@@ -27,11 +27,7 @@ internal static class Audit
                 space.Unrank(original, copy);
                 CheckInverse(items, copy);
                 var hart = space.HartReferenceRank(items);
-                if (space.RankHart(items) != hart) throw new InvalidOperationException("Wrong packed Hart ID.");
-                space.UnrankHart(hart, copy);
-                CheckInverse(items, copy);
-                space.HartReferenceUnrank(hart, copy);
-                CheckInverse(items, copy);
+                CheckHart(space, items, hart, copy);
                 var lex = space.RankDictionary(items);
                 if (space.RankByCounts(items) != lex) throw new InvalidOperationException("Count-based rank mismatch.");
                 space.UnrankByCounts(lex, copy);
@@ -86,17 +82,26 @@ internal static class Audit
             CheckInverse(items, copy);
             space.Unrank(p, copy);
             CheckInverse(items, copy);
-            space.HartReferenceUnrank(h, copy);
-            CheckInverse(items, copy);
-            if (space.RankHart(items) != h) throw new InvalidOperationException("Wrong packed Hart ID.");
-            space.UnrankHart(h, copy);
-            CheckInverse(items, copy);
+            CheckHart(space, items, h, copy);
             count++;
         } while (Next(items));
 
         if (count != expected || pr.Contains(false) || hart.Contains(false))
             throw new InvalidOperationException("Missing IDs.");
         Console.WriteLine($"All three cover 0..{count - 1} once. Count-only dictionary order and inverses verified.");
+    }
+
+    internal static void CheckHart(PermutationSpace space, int[] items, BigInteger hart, int[] copy)
+    {
+        if (space.RankHartWide(items) != hart || space.RankHartDirect(items) != hart ||
+            space.RankHart(items) != hart || space.RankHartAdaptive(items) != hart)
+            throw new InvalidOperationException("Wrong packed Hart ID.");
+        space.HartReferenceUnrank(hart, copy);
+        CheckInverse(items, copy);
+        space.UnrankHartDirect(hart, copy);
+        CheckInverse(items, copy);
+        space.UnrankHart(hart, copy);
+        CheckInverse(items, copy);
     }
 
     private static void Record(bool[] seen, BigInteger id, string name)

@@ -3,14 +3,21 @@ using System.Numerics;
 
 internal static class Comparison
 {
-    public static void Run(bool paired = false)
+    public static void Run(bool paired = false, bool hartStudy = false)
     {
-        const int samples = 8192, rounds = 9;
+        const int samples = 8192;
+        int rounds = hartStudy ? 11 : 9;
         var random = new Random(4416);
         string pieces = "rnbqkbnrppppppppPPPPPPPPRNBQKBNR";
         Console.WriteLine($".NET {Environment.Version}, {samples} shuffles per batch");
         Console.WriteLine($"PDEP hardware = {System.Runtime.Intrinsics.X86.Bmi2.X64.IsSupported}");
-        if (paired)
+        if (hartStudy)
+        {
+            Console.WriteLine($"Median ns/op, {rounds} rounds. All Hart methods preserve identical IDs.");
+            Console.WriteLine("                                     Encode                                    Decode");
+            Console.WriteLine("                     Ref    Wide   Zeros    Ones   Small      PR     Ref   Zeros    Ones      PR");
+        }
+        else if (paired)
         {
             Console.WriteLine("Cakebread time / Hart time, 20 alternating pairs. Median [middle 50%].");
             Console.WriteLine("                       Encode                Decode");
@@ -33,8 +40,9 @@ internal static class Comparison
             ("Chess . last", pieces + new string('.', 32)),
             ("Chess ~ first", pieces + new string('~', 32)),
 #if !PROTOTYPE
-            ("64 distinct", new string(Enumerable.Range(33, 64).Select(c => (char)c).ToArray()))
+            ("64 distinct", new string(Enumerable.Range(33, 64).Select(c => (char)c).ToArray())),
 #endif
+            ("15 B / 17 A", new string('A', 17) + new string('B', 15))
         })
         {
             int[] items = inventory.Select(c => (int)c).ToArray();
@@ -58,17 +66,14 @@ internal static class Comparison
                 }
 #endif
                 hart[i] = space.HartReferenceRank(board);
+                Audit.CheckHart(space, board, hart[i], buffer);
+                space.Unrank(pr[i], buffer);
+                Validate(board, buffer);
+                if (hartStudy) continue;
                 lex[i] = space.RankDictionary(board);
-                if (hart[i] != space.RankHart(board)) throw new InvalidOperationException();
                 space.UnrankDictionary(lex[i], buffer);
                 Validate(board, buffer);
                 space.UnrankByScan(pr[i], buffer);
-                Validate(board, buffer);
-                space.Unrank(pr[i], buffer);
-                Validate(board, buffer);
-                space.HartReferenceUnrank(hart[i], buffer);
-                Validate(board, buffer);
-                space.UnrankHart(hart[i], buffer);
                 Validate(board, buffer);
             }
             void EncodeCakebread() { for (int i = 0; i < samples; i++) result[i] = space.Rank(boards[i]); }
@@ -86,14 +91,27 @@ internal static class Comparison
                 }
                 continue;
             }
-            Action[] runs = [
+            void EncodeReference() { for (int i = 0; i < samples; i++) result[i] = space.HartReferenceRank(boards[i]); }
+            void DecodeReference() { for (int i = 0; i < samples; i++) space.HartReferenceUnrank(hart[i], buffer); }
+            Action[] runs = hartStudy ? [
+                EncodeReference,
+                () => { for (int i = 0; i < samples; i++) result[i] = space.RankHartWide(boards[i]); },
+                () => { for (int i = 0; i < samples; i++) result[i] = space.RankHartDirect(boards[i]); },
+                EncodeHart,
+                () => { for (int i = 0; i < samples; i++) result[i] = space.RankHartAdaptive(boards[i]); },
                 EncodeCakebread,
-                () => { for (int i = 0; i < samples; i++) result[i] = space.HartReferenceRank(boards[i]); },
+                DecodeReference,
+                () => { for (int i = 0; i < samples; i++) space.UnrankHartDirect(hart[i], buffer); },
+                DecodeHart,
+                DecodeCakebread
+            ] : [
+                EncodeCakebread,
+                EncodeReference,
                 EncodeHart,
                 () => { for (int i = 0; i < samples; i++) result[i] = space.RankDictionary(boards[i]); },
                 () => { for (int i = 0; i < samples; i++) space.UnrankByScan(pr[i], buffer); },
                 DecodeCakebread,
-                () => { for (int i = 0; i < samples; i++) space.HartReferenceUnrank(hart[i], buffer); },
+                DecodeReference,
                 DecodeHart,
                 () => { for (int i = 0; i < samples; i++) space.UnrankDictionary(lex[i], buffer); },
 #if PROTOTYPE
@@ -116,6 +134,13 @@ internal static class Comparison
             Console.WriteLine();
         }
         if (paired) return;
+        if (hartStudy)
+        {
+            Console.WriteLine("Ref = direct formula. Wide = fused direct. Zeros = packed direct.");
+            Console.WriteLine("Ones = packed complementary with hybrid decode.");
+            Console.WriteLine("Small = rank the less frequent bit. PR = Cakebread order for context.");
+            return;
+        }
         Console.WriteLine("PR = Cakebread order, Lex = dictionary order, Scan = v0.1 Cakebread decoder.");
         Console.WriteLine("Hart = packed Hart IDs with the same optimisations as PR. Ref = direct paper formula.");
     }

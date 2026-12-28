@@ -5,6 +5,44 @@ const Permuradix = require("./permuradix");
 const { DictionaryOrder } = Permuradix;
 const Puzzle = require("./puzzle");
 
+// Independently check the mask identities used in TechnicalReview.md.
+// Increasing integer masks give the reference order within each weight.
+const choose = Array.from({ length: 17 }, () => Array(17).fill(0));
+choose[0][0] = 1;
+for (let n = 1; n <= 16; n++) {
+  choose[n][0] = 1;
+  for (let k = 1; k <= n; k++) choose[n][k] = choose[n-1][k-1] + choose[n-1][k];
+  const next = Array(n + 1).fill(0);
+  const rank = new Uint16Array(1 << n);
+  const reversed = new Uint16Array(1 << n);
+  const julia = new Uint16Array(1 << n);
+  for (let mask = 0; mask < rank.length; mask++) {
+    let weight = 0, reverse = 0;
+    for (let bit = 0; bit < n; bit++) {
+      const one = (mask >>> bit) & 1;
+      reverse = (reverse << 1) | one;
+      weight += one;
+    }
+    reversed[mask] = reverse;
+    rank[mask] = next[weight]++;
+    let remaining = weight, occupied = 0, hart = 0;
+    for (let i = 0; i < n && remaining; i++) {
+      const r = n - 1 - i;
+      if (mask & (1 << r)) {
+        occupied += choose[r][remaining--];
+        julia[mask] += choose[i][weight - remaining];
+      } else {
+        hart += choose[r][remaining - 1];
+      }
+    }
+    assert.equal(occupied, rank[mask]);
+    assert.equal(hart, choose[n][weight] - 1 - rank[mask]);
+  }
+  for (let mask = 0; mask < rank.length; mask++)
+    assert.equal(julia[mask], rank[reversed[mask]]);
+}
+console.log("Verified the occupied, running-count and Julia formulas on 131,070 masks.");
+
 const pairs = new Permuradix("AABB");
 assert.equal(pairs.size, 6n);
 assert.equal(pairs.bits, 3);

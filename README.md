@@ -1,10 +1,12 @@
-# Permuradix 0.2.1
+# Permuradix 0.2.2
 
 Open [project/index.html](project/index.html) in a modern browser. The page runs offline with no installation or server. Start with [the one-page algorithm and proof](Permuradix.md).
 
+The [technical review for feedback](TechnicalReview.md) separates the published Hart algorithm from later implementations, measures each optimisation while preserving Hart IDs, and evaluates practical uses. The strongest result is the puzzle solver's small distance table. For the codec alone the fastest approach depends on the inventory and on whether it is encoding or decoding.
+
 **Two orderings are available.** Cakebread preserves all 0.1 IDs and groups positions of the highest symbols. Dictionary groups arrangements by their leading characters, like words in a dictionary. In the explorer, choose AABC, enter Cakebread ID 5 and switch to Dictionary. BACA stays on screen and the ID becomes 7. Store the order along with the inventory to interpret an ID correctly. The puzzle keeps the original numbering.
 
-Read [Decoding without a full scan](Decoding.md) for the inverse algorithms, and [the matched benchmark](Comparison.md) for the current timings and the independent dictionary check.
+Read [Decoding without a full scan](Decoding.md) for the inverse algorithms and [the matched benchmark](Comparison.md) for the earlier timing comparisons and independent dictionary check.
 
 ## Is there an advantage?
 
@@ -36,6 +38,7 @@ The browser and the .NET 8 command-line tool preserve the integer order of `MHPr
 
 ```powershell
 node project/test.js
+node project/bench-puzzle.js
 dotnet build project/cli -c Release
 $exe = '.\project\cli\bin\Release\net8.0\Permuradix.exe'
 & $exe rank BACA
@@ -46,6 +49,9 @@ $exe = '.\project\cli\bin\Release\net8.0\Permuradix.exe'
 & $exe check
 & $exe bench
 & $exe bench paired
+& $exe bench hart
 ```
+
+`bench hart` separates digit arithmetic, packing and slot placement while checking the paper's IDs. The Node puzzle benchmark compares the complete distance table build with dense, raw and Map addressing.
 
 `audit` enumerates inventories with up to one million arrangements and prints three ID columns for at most 24. It also verifies the dictionary algorithm with all special cases bypassed. `check` runs the built-in suite. `bench` times the prepared codecs. `bench paired` alternates Cakebread and optimised Hart on the same inputs. The main implementations are [PermutationSpace.cs](project/cli/PermutationSpace.cs), [HartComparison.cs](project/cli/HartComparison.cs), [DictionaryOrder.cs](project/cli/DictionaryOrder.cs) and [permuradix.js](project/permuradix.js).

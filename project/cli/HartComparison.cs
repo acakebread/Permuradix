@@ -5,9 +5,64 @@ using System.Numerics;
 // The first group chosen is now the LEAST significant digit (their Eq. 3).
 public sealed partial class PermutationSpace
 {
-    // Use the very same per-symbol masks, subset sums, and 64-bit chunks
-    // as Rank. Hart's most significant variable digit is group 1.
-    internal BigInteger RankHart(ReadOnlySpan<int> sequence)
+    // Specialise the packed loop for each experiment so the timing does
+    // not include a strategy switch for each symbol.
+    private interface IHartSum
+    {
+        static abstract ulong Digit(ulong mask, ulong available, Group group);
+        static abstract ulong Finish(ulong value, ulong radix);
+    }
+
+    private readonly struct Zeros : IHartSum
+    {
+        public static ulong Digit(ulong mask, ulong available, Group group) => HartDigit(mask, available);
+        public static ulong Finish(ulong value, ulong radix) => value;
+    }
+
+    private readonly struct Ones : IHartSum
+    {
+        public static ulong Digit(ulong mask, ulong available, Group group) => SubsetRank(mask, available);
+        // Reversing every digit is one subtraction for the whole chunk.
+        public static ulong Finish(ulong value, ulong radix) => radix - 1 - value;
+    }
+
+    private readonly struct SmallerSide : IHartSum
+    {
+        public static ulong Digit(ulong mask, ulong available, Group group)
+        {
+            // Flipping all eligible bits reverses fixed-weight mask order.
+            // Both branches produce a Hart digit directly.
+            if (2 * group.Count > BitOperations.PopCount(available))
+                return SubsetRank(available ^ mask, available);
+            return group.Radix - 1 - SubsetRank(mask, available);
+        }
+
+        public static ulong Finish(ulong value, ulong radix) => value;
+    }
+
+    internal BigInteger RankHartDirect(ReadOnlySpan<int> sequence) => RankHartPacked<Zeros>(sequence);
+    internal BigInteger RankHart(ReadOnlySpan<int> sequence) => RankHartPacked<Ones>(sequence);
+    internal BigInteger RankHartAdaptive(ReadOnlySpan<int> sequence) => RankHartPacked<SmallerSide>(sequence);
+
+    // Control for packing. Accumulate in the same order as RankHartDirect
+    // but do one BigInteger multiply/add per digit, like the reference.
+    internal BigInteger RankHartWide(ReadOnlySpan<int> sequence)
+    {
+        Span<ulong> masks = stackalloc ulong[groups.Length];
+        FillMasks(sequence, masks);
+        if (Length == 0) return 0;
+        ulong available = masks[0];
+        BigInteger id = 0;
+        for (int i = 1; i < groups.Length; i++)
+        {
+            available |= masks[i];
+            id = id * groups[i].Radix + HartDigit(masks[i], available);
+        }
+        return id;
+    }
+
+    // Hart's most significant variable digit is group 1.
+    private BigInteger RankHartPacked<T>(ReadOnlySpan<int> sequence) where T : struct, IHartSum
     {
         Span<ulong> masks = stackalloc ulong[groups.Length];
         FillMasks(sequence, masks);
@@ -23,16 +78,18 @@ public sealed partial class PermutationSpace
                 // Grow the same set of eligible positions that Rank shrinks.
                 ulong mask = masks[i];
                 available |= mask;
-                value = value * groups[i].Radix + SubsetRank(mask, available);
+                value = value * groups[i].Radix + T.Digit(mask, available, groups[i]);
             }
-            // Reversing every digit is one subtraction for the whole chunk.
-            value = chunk.Radix - 1 - value;
+            value = T.Finish(value, chunk.Radix);
             id = j == 0 ? value : id * chunk.Radix + value;
         }
         return id;
     }
 
-    internal void UnrankHart(BigInteger id, Span<int> output)
+    internal void UnrankHart(BigInteger id, Span<int> output) => UnrankHartPacked<Ones>(id, output);
+    internal void UnrankHartDirect(BigInteger id, Span<int> output) => UnrankHartPacked<Zeros>(id, output);
+
+    private void UnrankHartPacked<T>(BigInteger id, Span<int> output) where T : struct, IHartSum
     {
         if (id < 0 || id >= Size) throw new ArgumentOutOfRangeException(nameof(id));
         if (output.Length != Length) throw new ArgumentException("Wrong output length.");
@@ -43,12 +100,13 @@ public sealed partial class PermutationSpace
             BigInteger remainder = id;
             if (j > 0)
                 id = BigInteger.DivRem(id, chunk.Radix, out remainder);
-            ulong value = chunk.Radix - 1 - (ulong)remainder;
+            ulong value = T.Finish((ulong)remainder, chunk.Radix);
             for (int i = chunk.Last; i > chunk.First; i--)
                 (value, digits[i]) = ulong.DivRem(value, groups[i].Radix);
             digits[chunk.First] = value;
         }
-        PlaceDigits(digits, output);
+        if (typeof(T) == typeof(Zeros)) PlaceHartDigits(digits, output);
+        else PlaceDigits(digits, output);
     }
 
     // Independent reference for validating the optimized numbering.
@@ -91,7 +149,6 @@ public sealed partial class PermutationSpace
     {
         if (id < 0 || id >= Size) throw new ArgumentOutOfRangeException(nameof(id));
         if (output.Length != Length) throw new ArgumentException("Wrong output length.");
-        if (Length == 0) return;
         Span<ulong> digits = stackalloc ulong[groups.Length];
         for (int i = groups.Length - 1; i > 0; i--)
         {
@@ -99,6 +156,12 @@ public sealed partial class PermutationSpace
             digits[i] = (ulong)digit;
         }
 
+        PlaceHartDigits(digits, output);
+    }
+
+    private void PlaceHartDigits(ReadOnlySpan<ulong> digits, Span<int> output)
+    {
+        if (Length == 0) return;
         output.Fill(groups[0].Value);
         ulong available = AllSlots;
         for (int i = groups.Length - 1; i > 0; i--)
