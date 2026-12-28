@@ -1,12 +1,24 @@
-# Enumlib.jl multinomial submission v2
+# Enumlib.jl performance results
 
-Andrew Cakebread · [Massive Hadron](https://massivehadron.com) · Permuradix
+Andrew Cakebread · [Permuradix on GitHub](https://github.com/acakebread/Permuradix) · [Massive Hadron](https://massivehadron.com) · [acakebread@massivehadron.com](mailto:acakebread@massivehadron.com)
 
-[Proposed PR text](PR_BODY.md) · [Measurements](measurements.txt) · [Git bundle](codec-v2.bundle) · [Enumlib license](LICENSE)
+**8.43× throughput with default resource checks enabled.** Eight fixed-composition FCC jobs returned 147,371 structures in **708 ms**, down from **5,969 ms** upstream. Binary volumes 12 and 16 both exceeded **12×**. The structure counts and ordered checksums matched at every stage.
 
-**13.63× throughput on 98,304 verified public round trips**, including the time to compare every decoded site. Six inventories received the same number of calls each. For the full application, the largest of eight default FCC jobs completed **2.20× faster**. The whole set took **39.5% less time**. These are local workload measurements. The mix of jobs a particular user runs will affect their savings.
+| Implementation | Eight jobs | Speedup over upstream | Time saved |
+|---|---:|---:|---:|
+| Upstream `9d40342` | 5,968.871 ms | 1.00× | — |
+| [Codec v2 · PR #6](https://github.com/glwhart/Enumlib.jl/pull/6) | 3,608.519 ms | 1.65× | 39.5% |
+| [Codec v2 plus local resource-check follow-up](RESOURCE_CHECK.md) | 707.909 ms | 8.43× | 88.1% |
 
-## Public API
+The [follow-up results and reproduction instructions](RESOURCE_CHECK.md) cover the additional **5.10×** over PR #6. The original PR covers the codec changes below. Both sets of measurements use Julia 1.13.5 on Windows with one thread. Workload mix matters, especially for unrestricted enumeration.
+
+## Codec v2 · PR #6
+
+[PR text](PR_BODY.md) · [Measurements](measurements.txt) · [Codec Git bundle](codec-v2.bundle) · [Enumlib license](LICENSE)
+
+**13.63× throughput on 98,304 verified public round trips**, including the time to compare every decoded site. Each of the six inventories received the same number of calls.
+
+### Public API
 
 The benchmark uses 8/8, 15/17, 4/4/4, 6/6/6, 4/20 and 10/10. Each batch uses the same shuffled inputs for both revisions. The timer covers hash, unhash, and the equality check. Each row gives the median of ten warmed batches in one process, alternating the order of the revisions. The reference functions come directly from the base checkout.
 
@@ -18,7 +30,7 @@ The benchmark uses 8/8, 15/17, 4/4/4, 6/6/6, 4/20 and 10/10. Each batch uses the
 
 The speedup held across batch sizes. In separate per-inventory timings the arithmetic mean of the six verified round trip time reductions was **89.0%**, ranging from 79.6% to 97.0%. The elapsed time for an entire batch gives more weight to expensive operations. See the [individual measurements](PR_BODY.md#measurements) for the differences between ranking and decoding.
 
-## Default FCC jobs
+### Default FCC jobs with the codec change alone
 
 `default_batch.jl` measures `enumerate_structures` with the default algorithm, memory budget and resource checks. It runs the six binary volumes from sections 2 and 6 of Enumlib's benchmark suite and two ternary volumes. Each job uses equal concentrations. Figures are medians of five warmed runs. The batch median uses the sum of all eight calls within each run. Output verification happens outside the timer.
 
@@ -36,7 +48,7 @@ The speedup held across batch sizes. In separate per-inventory timings the arith
 
 The ordered checksums include the supercell ID, orbit size and site labels. All eight matched upstream. The smaller jobs show the limits of this change. The resource estimate, symmetry handling and other work still take time. Unrestricted enumeration generally uses a separate algorithm.
 
-## Version history
+### Codec version history
 
 The [incremental bundle](codec-v2.bundle) contains the `faster-multinomial-codec` branch and both submission tags. It requires the upstream base `9d4034229a8b18a6ef5835fa844e386297eb17a2`. The tags identify review snapshots of the patch for Enumlib.jl 0.6.0.
 
@@ -48,7 +60,7 @@ The [incremental bundle](codec-v2.bundle) contains the `faster-multinomial-codec
 
 Bundle SHA-256 is `6613CC70FF32BDC6FAF7B5E3032BE411B98F9F613E60D11D504E945698A18113`. A restore into a separate bare clone of the base passed `git fsck --full` and produced the same v2 tree.
 
-## Reproduce
+### Reproduce the codec comparison
 
 From a clean [Enumlib.jl](https://github.com/glwhart/Enumlib.jl) clone containing the base commit, set `$submission` to the folder containing this README. The examples use PowerShell with Julia on PATH. The first block is only for restoring from the bundle. Use fresh worktree directories.
 

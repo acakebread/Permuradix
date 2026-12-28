@@ -1,4 +1,5 @@
-# Andrew Cakebread (Permuradix, https://massivehadron.com)
+# Andrew Cakebread <acakebread@massivehadron.com>
+# https://github.com/acakebread/Permuradix · https://massivehadron.com
 # Run once against each checkout. Keep default algorithm and resource checks.
 using Enumlib
 

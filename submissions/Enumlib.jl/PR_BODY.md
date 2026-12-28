@@ -35,4 +35,4 @@ Run `julia --threads=1 --project=. bench/speedups/multinomial.jl` with the candi
 - Verified ordered survivor lists for six restricted and unrestricted crossing-out cases.
 - Passed 753 assertions across concentration, enumeration, automatic dispatch, recursive stabilizer, and output checksum tests. Full package CI remains to be run.
 
-Contributed by Andrew Cakebread · [Massive Hadron](https://massivehadron.com) · Permuradix
+Contributed by Andrew Cakebread · [Permuradix on GitHub](https://github.com/acakebread/Permuradix) · [Massive Hadron](https://massivehadron.com) · [acakebread@massivehadron.com](mailto:acakebread@massivehadron.com)

@@ -1,4 +1,5 @@
-# Andrew Cakebread (Permuradix, https://massivehadron.com)
+# Andrew Cakebread <acakebread@massivehadron.com>
+# https://github.com/acakebread/Permuradix · https://massivehadron.com
 # Time complete public round trips for an equal mix of six inventories.
 # verify.jl checks the reference checkout and runs the ID comparisons first.
 include("verify.jl")

@@ -1,5 +1,7 @@
 # Permuradix 0.3.0
 
+Andrew Cakebread · [Permuradix on GitHub](https://github.com/acakebread/Permuradix) · [Massive Hadron](https://massivehadron.com) · [acakebread@massivehadron.com](mailto:acakebread@massivehadron.com)
+
 Open [project/index.html](project/index.html) in a modern browser. The page runs offline with no installation or server. Start with [the one-page algorithm and proof](Permuradix.md).
 
 **Direct decoding preserves all existing IDs.** The [decoder](Decoding.md) uses the bit length and leading six bits of a digit to locate the next copy with at most one binomial comparison. A zero residual fixes all remaining positions of that symbol. The [technical review](TechnicalReview.md) compares the paper’s scan with this shortcut in both Cakebread and Hart order.
@@ -9,6 +11,12 @@ Custom symbols may contain spaces. Every Unicode code point, including a space, 
 **Two orderings are available.** Cakebread preserves all 0.1 IDs and groups positions of the highest symbols. Dictionary groups arrangements by their leading characters, like words in a dictionary. In the explorer, choose AABC, enter Cakebread ID 5 and switch to Dictionary. BACA stays on screen and the ID becomes 7. Store the order along with the inventory to interpret an ID correctly. The puzzle keeps the original numbering.
 
 Read [the matched benchmark](Comparison.md) for the earlier timing comparisons and independent dictionary check.
+
+## From ranking to crystal structures
+
+**147,371 structures in 0.708 seconds, down from 5.969 seconds.** In eight local fixed-composition FCC jobs, two changes to Enumlib.jl together delivered **8.43× throughput** with default memory checks enabled. Two jobs exceeded 12×. Every job matched the original structure count and ordered output checksum.
+
+[PR #6](https://github.com/glwhart/Enumlib.jl/pull/6) preserves Enumlib’s IDs and speeds up its codec. It achieved **13.63×** on 98,304 verified round trips and **1.65×** on the full batch. A [separate local follow-up](submissions/Enumlib.jl/RESOURCE_CHECK.md) reuses exact symmetry counts during the resource check, taking the full batch from 3.609 seconds to 0.708. See the [measurements and reproduction instructions](submissions/Enumlib.jl/README.md) for both stages.
 
 ## Is there an advantage?
 

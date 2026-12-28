@@ -1,3 +1,5 @@
+# Andrew Cakebread <acakebread@massivehadron.com>
+# https://github.com/acakebread/Permuradix · https://massivehadron.com
 # Run with the candidate as --project and a trusted upstream checkout as ARGS[1].
 using Enumlib
 using Random

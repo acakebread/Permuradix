@@ -1,18 +1,20 @@
 # Enumlib.jl multinomial codec handoff
 
-## Current submission v2
+Andrew Cakebread · [Permuradix on GitHub](https://github.com/acakebread/Permuradix) · [Massive Hadron](https://massivehadron.com) · [acakebread@massivehadron.com](mailto:acakebread@massivehadron.com)
 
-The public API regression described below was fixed in `5e590f2`. The current local candidate is `3cdb9f0` on `faster-multinomial-codec`, tagged `submission/enumlib-multinomial-v2`. The [versioned submission](submissions/Enumlib.jl/README.md) includes both Git snapshots, reproducible benchmarks, a compatibility check and the [PR draft](submissions/Enumlib.jl/PR_BODY.md). No submission has been sent.
+## Submitted codec and local resource-check follow-up
 
-The candidate completed 98,304 verified round trips in 26.8 ms versus 364.9 ms upstream. Eight FCC jobs with default resource checks took 3.61 s versus 5.97 s. All measured IDs and ordered output checksums matched. See the linked submission for the exact scope and test results.
+- [Enumlib.jl PR #6](https://github.com/glwhart/Enumlib.jl/pull/6) contains the codec work through `3cdb9f0` on `faster-multinomial-codec`. The public API regression was fixed in `5e590f2`. The [v2 measurements](submissions/Enumlib.jl/README.md) show 13.63× throughput for 98,304 verified round trips and 1.65× for eight full FCC jobs.
+- [Resource-check follow-up](submissions/Enumlib.jl/RESOURCE_CHECK.md) is local at `777b98a` on `faster-resource-check`, tagged `submission/enumlib-resource-check-v1` in `C:\GIT\MassiveHadron\_contrib\Enumlib-resource-check`. It builds on v2 and can be reviewed with `git diff 3cdb9f0..777b98a`. The PR branch is unchanged.
+- With default checks enabled, the same batch took 5.969 s upstream, 3.609 s with v2 and 0.708 s with both changes. That is **5.10× over v2** and **8.43× over upstream**. All eight ordered checksums matched. The full Julia suite passed 13,712 assertions.
+- The new work addresses repeated fixed-composition Pólya counts for uniform sites. Site-specific restrictions keep their own calculation. The unrestricted control showed little change. The [raw runs](submissions/Enumlib.jl/resource-check-results.txt) distinguish time for the estimate alone from time for the full jobs.
 
-## Historical notes for the superseded patch b1269c5
+<details>
+<summary>Historical investigation of the superseded patch b1269c5</summary>
 
 The findings, instructions and status below applied to the original experiment. Use the separate checkout procedure in the current submission to reproduce the comparison.
 
-Andrew wants a real, ID-compatible speedup in enumlib, then a PR under his name. The current local patch is **not ready to submit**. Full enumeration got faster. Public encode/decode did not. Some public timings got worse.
-
-Do not open a PR until public `multinomial_hash` and `multinomial_unhash` are at least as fast as upstream, and the enumeration win still holds.
+The first experiment improved full enumeration while some public encode and decode calls got slower. This prompted the changes in v2.
 
 ## Goal
 
@@ -171,19 +173,12 @@ git checkout faster-multinomial-codec
 & $julia --project=. test\test_concentration.jl
 ```
 
-To time upstream public functions without losing the patch:
-
-```powershell
-git -C C:\GIT\MassiveHadron\_contrib\Enumlib.jl checkout 9d40342 -- src/algorithms/multinomial.jl src/algorithms/multinomial_restricted.jl
-# run the public bench
-git -C C:\GIT\MassiveHadron\_contrib\Enumlib.jl checkout faster-multinomial-codec -- src/algorithms/multinomial.jl src/algorithms/multinomial_restricted.jl
-```
+For current comparisons use the [separate worktrees](submissions/Enumlib.jl/RESOURCE_CHECK.md#verification-and-reproduction) for upstream, v2 and the follow-up.
 
 ## Out of scope unless the Julia fix is done
 
 - Fortran `msg-byu/enumlib` still uses suffix counts in `get_Xs_from_labeling` and `generateLocationFromColoring`. A Windows checkout of its `symlib` submodule failed on illegal filenames. That needs WSL/Linux before any Fortran speedup claim.
 - Recursive-stabilizer already avoids hashing in its hot loop. Do not assume a multinomial codec change speeds that path.
-- No GitHub fork or PR exists yet. `gh auth status` failed. Do not push until the performance regressions are fixed and Andrew has logged in.
 
 ## Submission bar
 
@@ -195,4 +190,4 @@ A PR is justified only if all of these are true:
 - `:multinomial` enumeration is faster on the volume 14/16 FCC cases
 - concentration tests still pass
 
-Until then, leave the branch local.
+</details>

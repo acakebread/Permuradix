@@ -1,0 +1,85 @@
+Enumlib.jl resource-check follow-up v1
+Andrew Cakebread <acakebread@massivehadron.com>
+https://github.com/acakebread/Permuradix
+Julia 1.13.5, Windows, znver2, one Julia thread
+Upstream 9d4034229a8b18a6ef5835fa844e386297eb17a2
+Codec v2 3cdb9f06388e05de28af44fd19d404aa36c1fab9
+Codec v2 plus resource check 777b98a44c6b44c12d0ecdabb7c033160c137ff4
+Manifest SHA-256 B75A26F9DA4203EFD9DE8BFD784D8DA7FAEBEE4DEC34EF8702343432A676D115
+Local paths omitted. Timings exclude startup, warm-up and checksum calculation.
+
+[default_batch.jl, upstream, recorded in measurements.txt]
+(2, 4) (5, "a3020b694f4931d2") median ms 3.172 samples [9.162, 3.029, 3.138, 3.172, 3.209]
+(2, 8) (94, "b5b5635f3611f6c9") median ms 56.129 samples [57.712, 56.129, 54.872, 54.727, 60.129]
+(2, 12) (1552, "5f7262b490706b39") median ms 283.674 samples [283.674, 304.231, 236.826, 234.718, 299.433]
+(2, 14) (3610, "ce483cd8c2112981") median ms 190.484 samples [181.672, 143.806, 197.746, 212.686, 190.484]
+(2, 16) (18425, "255f9a652898211a") median ms 1613.457 samples [1614.336, 1585.765, 1613.457, 1577.039, 1659.84]
+(2, 18) (75498, "1c9f48419ff84c5e") median ms 2627.359 samples [2627.359, 2599.32, 2626.535, 2706.55, 2632.162]
+(3, 9) (1061, "43240cc06dd0a87") median ms 52.895 samples [62.354, 49.918, 52.895, 51.973, 84.657]
+(3, 12) (47126, "d5403d9fa5140531") median ms 1132.601 samples [1132.601, 1128.633, 1166.937, 1199.132, 1102.606]
+Batch median ms 5968.871 samples [5968.871, 5870.831, 5952.406, 6039.998, 6032.52]
+
+[default_batch.jl, codec v2, recorded in measurements.txt]
+(2, 4) (5, "a3020b694f4931d2") median ms 3.277 samples [9.344, 3.333, 2.967, 3.277, 3.159]
+(2, 8) (94, "b5b5635f3611f6c9") median ms 54.638 samples [70.226, 54.253, 62.593, 54.638, 53.082]
+(2, 12) (1552, "5f7262b490706b39") median ms 254.098 samples [267.269, 248.2, 254.098, 256.687, 252.772]
+(2, 14) (3610, "ce483cd8c2112981") median ms 137.735 samples [115.462, 130.825, 139.107, 137.735, 138.759]
+(2, 16) (18425, "255f9a652898211a") median ms 1217.899 samples [1236.044, 1233.976, 1206.784, 1217.899, 1208.122]
+(2, 18) (75498, "1c9f48419ff84c5e") median ms 1196.08 samples [1196.08, 1188.263, 1207.22, 1184.474, 1200.553]
+(3, 9) (1061, "43240cc06dd0a87") median ms 45.931 samples [46.771, 60.066, 45.804, 45.523, 45.931]
+(3, 12) (47126, "d5403d9fa5140531") median ms 689.946 samples [694.24, 686.554, 689.946, 689.456, 709.274]
+Batch median ms 3608.519 samples [3635.436, 3605.47, 3608.519, 3589.689, 3611.652]
+
+[default_batch.jl, both changes, default resource checks enabled]
+(2, 4) (5, "a3020b694f4931d2") median ms 1.907 samples [8.055, 1.844, 2.148, 1.907, 1.768]
+(2, 8) (94, "b5b5635f3611f6c9") median ms 8.716 samples [22.722, 8.727, 8.5, 8.716, 8.572]
+(2, 12) (1552, "5f7262b490706b39") median ms 22.494 samples [22.494, 22.131, 30.86, 31.854, 21.694]
+(2, 14) (3610, "ce483cd8c2112981") median ms 19.761 samples [19.325, 19.761, 20.232, 19.035, 27.181]
+(2, 16) (18425, "255f9a652898211a") median ms 128.033 samples [132.583, 128.033, 125.004, 126.268, 128.387]
+(2, 18) (75498, "1c9f48419ff84c5e") median ms 309.772 samples [309.772, 309.093, 311.964, 302.938, 311.81]
+(3, 9) (1061, "43240cc06dd0a87") median ms 8.352 samples [7.835, 18.729, 8.466, 7.664, 8.352]
+(3, 12) (47126, "d5403d9fa5140531") median ms 204.903 samples [204.903, 199.591, 206.453, 208.111, 198.597]
+Batch median ms 707.909 samples [727.689, 707.909, 713.627, 706.493, 706.362]
+
+[bench/speedups/fixed_resource_check.jl, codec v2]
+FCC k=2 n=16 count=18425 peak=1475609 algorithm=multinomial partitions=1 median_ms=1273.494 bytes=843454237 samples_ms=[1204.447, 1273.494, 1279.178, 1274.316, 1218.226]
+FCC k=2 n=18 count=75498 peak=6196914 algorithm=multinomial partitions=1 median_ms=1038.355 bytes=730465943 samples_ms=[1064.625, 1091.71, 1038.355, 1011.837, 1038.266]
+FCC k=3 n=12 count=47126 peak=3585908 algorithm=multinomial partitions=1 median_ms=566.822 bytes=440150883 samples_ms=[586.043, 527.221, 566.822, 533.141, 604.482]
+FCC binary 1-8 x in 1/4..3/4 count=545 peak=39249 algorithm=multinomial partitions=197 median_ms=368.982 bytes=180538099 samples_ms=[377.821, 304.565, 384.142, 368.982, 352.915]
+FCC binary 1-12 unrestricted count=10850 peak=824600 algorithm=recursive_stabilizer partitions=1 median_ms=44.324 bytes=30398456 samples_ms=[38.239, 42.628, 85.14, 44.324, 82.715]
+
+[bench/speedups/fixed_resource_check.jl, both changes]
+FCC k=2 n=16 count=18425 peak=1475609 algorithm=multinomial partitions=1 median_ms=40.094 bytes=30658733 samples_ms=[63.474, 43.948, 39.805, 31.256, 40.094]
+FCC k=2 n=18 count=75498 peak=6196914 algorithm=multinomial partitions=1 median_ms=32.177 bytes=26028447 samples_ms=[35.358, 32.015, 32.177, 32.998, 25.685]
+FCC k=3 n=12 count=47126 peak=3585908 algorithm=multinomial partitions=1 median_ms=13.328 bytes=13941331 samples_ms=[21.91, 12.827, 13.045, 23.135, 13.328]
+FCC binary 1-8 x in 1/4..3/4 count=545 peak=39249 algorithm=multinomial partitions=197 median_ms=42.661 bytes=25598635 samples_ms=[42.661, 30.268, 44.292, 48.014, 29.512]
+FCC binary 1-12 unrestricted count=10850 peak=824600 algorithm=recursive_stabilizer partitions=1 median_ms=42.769 bytes=30398424 samples_ms=[50.206, 33.63, 48.284, 42.769, 41.859]
+
+[Orbit patterns from the joint orbit traversal, fixed equal fractions]
+species volume supercells pairs sum_of_per_cell_distinct_patterns distinct_patterns
+2 16 58 22912 489 20
+2 18 60 18288 628 18
+3 12 41 9312 418 15
+
+[test/runtests.jl, both changes, exit code 0, 13712 assertions passed]
+ParentLattice and SymmetryOp (chunk 1 + 1.1) |   83     83  1.6s
+Site and Sites (chunk 2) |  109    109  1.3s
+Atomic-label convenience for Sites |   57     57  2.7s
+HNF and Supercell (chunk 3) |  135    135  7.1s
+SupercellSelection (chunk 4) |   98     98  1.1s
+Enumeration + enumerate (chunk 5) |  264    264  6.0s
+primitive-cell check |    9      9  0.3s
+Concentration + multinomial enumeration (chunk 6) |  281    281  4.3s
+Polya / count_inequivalent (chunk 7) |   95     95  2.1s
+Polya reference table (v0.2-polish #1) |   81     81  0.4s
+EnumerationCostEstimate + estimate_cost + memory-budget gate (chunk 7.5) |   55     55  1.2s
+Recursive-stabilizer tree (Morgan 2017) — chunk 8a |  148    148  1.3s
+Enumeration output locked by checksum |   22     22  0.5s
+Supercells, volume ranges, partial concentrations and POSCAR locked by checksum |   25     25  0.5s
+:auto dispatch with :recursive_stabilizer (chunk 8b) |   13     13  1.3s
+Phase 11a — POSCAR writer (to_poscar) | 1220   1220  8.6s
+Reading structures back (from_poscar, EnumeratedStructure(e, …), structure_lookup) | 10610  10610  4.2s
+struct_enum I/O (Phase 9 drop-in) |  379    379  8.6s
+Bublikov CF32 local-balance counts |   14     14  41.6s
+LegacyImport (chunk 13b.1) |    9      9  1.3s
+Colorings and HNF enumeration |    5      5  2.3s
