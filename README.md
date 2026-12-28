@@ -4,6 +4,8 @@ Open [project/index.html](project/index.html) in a modern browser. The page runs
 
 The [technical review for feedback](TechnicalReview.md) separates the published Hart algorithm from later implementations, measures each optimisation while preserving Hart IDs, and evaluates practical uses. The strongest result is the puzzle solver's small distance table. For the codec alone the fastest approach depends on the inventory and on whether it is encoding or decoding.
 
+Custom symbols may contain spaces. Every Unicode code point, including a space, counts as one symbol.
+
 **Two orderings are available.** Cakebread preserves all 0.1 IDs and groups positions of the highest symbols. Dictionary groups arrangements by their leading characters, like words in a dictionary. In the explorer, choose AABC, enter Cakebread ID 5 and switch to Dictionary. BACA stays on screen and the ID becomes 7. Store the order along with the inventory to interpret an ID correctly. The puzzle keeps the original numbering.
 
 Read [Decoding without a full scan](Decoding.md) for the inverse algorithms and [the matched benchmark](Comparison.md) for the earlier timing comparisons and independent dictionary check.

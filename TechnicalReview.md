@@ -75,6 +75,19 @@ The order can matter for access. Fixing the C position in Cakebread order gives 
 
 The next two timing tables compare local C# implementations. For every input, the first five encoders return **exactly the same Hart 2012 ID**. The last column returns Cakebread IDs. The benchmark selects symbols in descending character order, so B comes before A. The two chess tests use `.` or `~` for empty squares to put them last or first.
 
+### Complexity summary
+
+With precomputed binomial coefficients and efficient access to symbol positions, the occupied-position ranking formula has at most one contribution per selected symbol. The published implementation counts suffixes at zero positions, which can revisit many positions for each symbol. Both decoders make slot decisions and neither enumerates permutations.
+
+| Operation | Permuradix | Published Hart method |
+|---|---|---|
+| Ranking contributions | O(n) with one contribution per symbol occurrence | O(nk) worst case in the published suffix-count implementation |
+| Decoding slot decisions | O(nk) worst case | O(nk) worst case |
+| Permutations enumerated | Zero | Zero |
+| Wasted integer indices | Zero | Zero |
+
+Here `n` is the number of positions and `k` is the number of distinct types. The ranking row describes the published source structure and its worst case. Hart’s mathematics permits the same running-count, occupied-position and bit-mask optimisations, so this is not an inherent lower bound on every Hart implementation. The benchmark below measures those implementations separately.
+
 | Encoder | Change being tested |
 |---|---|
 | Ref | Paper’s zero sum and a temporary digit array. Combine one digit at a time using `BigInteger`. This reference already uses masks, population counts and a binomial table. |

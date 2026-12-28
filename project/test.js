@@ -69,6 +69,9 @@ for (const text of ["", "AAAAAAAA", "😃😃AA", "AABC", "BANANA", "MISSISSIPPI
   }
   assert.equal(BigInt(seen.size), space.size);
 }
+const spaced = new Permuradix("my simple test");
+assert.equal(spaced.unrank(spaced.rank("my simple test")), "my simple test");
+assert.equal(spaced.size > 0n, true);
 assert.equal(new Permuradix("AABC").rank("BACA"), 5n);
 assert.equal(new Permuradix("ACBC").hartRank("ACBC"), 10n);
 

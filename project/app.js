@@ -345,7 +345,7 @@ function openEditor() {
   const chess = mode === "chess";
   $("customTitle").textContent = chess ? "Paste a chess position" : "Custom symbols";
   $("customHelp").textContent = chess ? "Paste a FEN string. Only its first field, the placement, is used." :
-    "Enter 1 to 64 symbols without spaces. Each Unicode code point counts separately. Case matters.";
+    "Enter 1 to 64 symbols, including spaces. Each Unicode code point counts separately. Case matters.";
   $("custom").value = chess ? current.match(/.{8}/g).map(s => s.replace(/\.+/g, dots => dots.length)).join("/") : current;
   $("customError").textContent = "";
   $("inputDialog").showModal();
@@ -354,7 +354,7 @@ function openEditor() {
 
 $("customForm").onsubmit = event => {
   event.preventDefault();
-  let text = $("custom").value.trim();
+  let text = mode === "chess" ? $("custom").value.trim() : $("custom").value;
   if (mode === "chess") {
     const rows = text.split(/\s/)[0].split("/");
     if (rows.length !== 8 || rows.some(s => !/^[1-8prnbqkPRNBQK]+$/.test(s) || /\d\d/.test(s))) {
@@ -367,8 +367,8 @@ $("customForm").onsubmit = event => {
       return;
     }
     text = expanded.join("");
-  } else if (!text || [...text].length > 64 || /\s/.test(text)) {
-    $("customError").textContent = "Use 1 to 64 symbols with no spaces.";
+  } else if (!text || [...text].length > 64) {
+    $("customError").textContent = "Use 1 to 64 symbols.";
     return;
   }
   prepare(text, "custom");
