@@ -13,7 +13,15 @@ public sealed partial class PermutationSpace
         if (groups.Length <= 2) return Rank(sequence);
         if (sequence.Length != Length) throw new ArgumentException("Wrong sequence length.");
         if (groups.Length == Length) return RankDistinct(sequence);
-        if (Size <= ulong.MaxValue / (ulong)Length)
+        return RankByCounts(sequence);
+    }
+
+    // This path works for every inventory, including the two special cases
+    // above. The audit exercises it independently of the fast paths.
+    internal BigInteger RankByCounts(ReadOnlySpan<int> sequence)
+    {
+        if (sequence.Length != Length) throw new ArgumentException("Wrong sequence length.");
+        if (Size <= ulong.MaxValue / (ulong)Math.Max(1, Length))
             return RankPrefix(sequence, (ulong)Size);
         if (Size.GetBitLength() <= 122) return (BigInteger)RankPrefix(sequence, (UInt128)Size);
         return RankPrefix(sequence, Size);
@@ -89,7 +97,14 @@ public sealed partial class PermutationSpace
                 live ^= bit;
             }
         }
-        else if (Size <= ulong.MaxValue / (ulong)Length)
+        else UnrankByCounts(id, output);
+    }
+
+    internal void UnrankByCounts(BigInteger id, Span<int> output)
+    {
+        if (id < 0 || id >= Size) throw new ArgumentOutOfRangeException(nameof(id));
+        if (output.Length != Length) throw new ArgumentException("Wrong output length.");
+        if (Size <= ulong.MaxValue / (ulong)Math.Max(1, Length))
             DecodePrefix((ulong)id, (ulong)Size, AllSlots, output);
         else
             DecodePrefix(id, Size, AllSlots, output);

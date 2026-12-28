@@ -1,10 +1,10 @@
-# Permuradix 0.2.0
+# Permuradix 0.2.1
 
 Open [project/index.html](project/index.html) in a modern browser. The page runs offline with no installation or server. Start with [the one-page algorithm and proof](Permuradix.md).
 
 **Two orderings are available.** Cakebread preserves all 0.1 IDs and groups positions of the highest symbols. Dictionary groups arrangements by their leading characters, like words in a dictionary. In the explorer, choose AABC, enter Cakebread ID 5 and switch to Dictionary. BACA stays on screen and the ID becomes 7. Store the order along with the inventory to interpret an ID correctly. The puzzle keeps the original numbering.
 
-Read [Decoding without a full scan](Decoding.md) for the two inverse algorithms, limits and timings.
+Read [Decoding without a full scan](Decoding.md) for the inverse algorithms, and [the matched benchmark](Comparison.md) for the current timings and the independent dictionary check.
 
 ## Is there an advantage?
 
@@ -18,7 +18,7 @@ Grouping all placements of a particular piece into contiguous blocks depends on 
 
 **The same boundary works in both directions.** At each slot, count the ways to leave it empty for this symbol. The encoder adds that count if the slot is taken. The decoder compares against it and subtracts it if the slot is taken. Hart counts the opposite block. For a base of B, the two digits sum to B−1 because the two mask lists are reversals. That identity lets either method use the cheaper sum while preserving its own IDs. It applies to each digit, not necessarily to the entire ID.
 
-**Recommendation.** Keep the compact formulation and the fast path if a fixed inventory and direct indexing solve a real problem. There is no general storage advantage over Hart or demonstrated chess-engine speedup. See [the measurements and audit](Comparison.md).
+**Recommendation.** Keep the existing Cakebread IDs for compatibility. The matched comparison found no consistent speed advantage over optimised Hart. Both were faster than dictionary order for shuffled starting chess material. Choose dictionary order when neighbouring IDs should follow alphabetical order. All three use the same minimum range with known counts.
 
 ## Experiments
 
@@ -45,6 +45,7 @@ $exe = '.\project\cli\bin\Release\net8.0\Permuradix.exe'
 & $exe audit AABB
 & $exe check
 & $exe bench
+& $exe bench paired
 ```
 
-`audit` enumerates inventories with up to one million arrangements and prints three ID columns for at most 24. `check` runs the built-in suite. `bench` times the prepared codecs. The main implementations are [PermutationSpace.cs](project/cli/PermutationSpace.cs), [DictionaryOrder.cs](project/cli/DictionaryOrder.cs) and [permuradix.js](project/permuradix.js).
+`audit` enumerates inventories with up to one million arrangements and prints three ID columns for at most 24. It also verifies the dictionary algorithm with all special cases bypassed. `check` runs the built-in suite. `bench` times the prepared codecs. `bench paired` alternates Cakebread and optimised Hart on the same inputs. The main implementations are [PermutationSpace.cs](project/cli/PermutationSpace.cs), [HartComparison.cs](project/cli/HartComparison.cs), [DictionaryOrder.cs](project/cli/DictionaryOrder.cs) and [permuradix.js](project/permuradix.js).

@@ -4,9 +4,9 @@ using System.Text;
 Console.OutputEncoding = Encoding.UTF8;
 try
 {
-    if (args is ["bench"])
+    if (args is ["bench"] or ["bench", "paired"])
     {
-        Comparison.Run();
+        Comparison.Run(paired: args.Length == 2);
         return 0;
     }
     if (args is ["audit", _])
@@ -32,7 +32,7 @@ try
         Console.WriteLine($"ID {id} of 0..{space.Size - 1} ({space.Bits} bits)");
         return 0;
     }
-    Console.Error.WriteLine("Usage: Permuradix [lex]rank SEQUENCE | [lex]unrank INVENTORY ID | audit INVENTORY | check | bench");
+    Console.Error.WriteLine("Usage: Permuradix [lex]rank SEQUENCE | [lex]unrank INVENTORY ID | audit INVENTORY | check | bench [paired]");
     return 2;
 }
 catch (Exception error) when (error is ArgumentException or FormatException)
@@ -65,7 +65,7 @@ static void Check()
 
     int[] figure4 = [0, 2, 1, 2]; // green, red, blue, red (red first, then blue)
     var colours = new PermutationSpace(figure4);
-    if (colours.HartRank(figure4, false) != 10 || colours.Rank(figure4) != 2)
+    if (colours.HartReferenceRank(figure4) != 10 || colours.RankHart(figure4) != 10 || colours.Rank(figure4) != 2)
         throw new InvalidOperationException("Paper example mismatch.");
     foreach (string text in new[] { "", "XXXX", "AABB", "AABC", "ABCD", "BANANA", "MISSISSIPPI",
         new string('A', 63) + "B", new string('B', 63) + "A", "AAABBBCCCDDD" })

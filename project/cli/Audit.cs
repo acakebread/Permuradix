@@ -26,7 +26,16 @@ internal static class Audit
                 CheckInverse(items, copy);
                 space.Unrank(original, copy);
                 CheckInverse(items, copy);
+                var hart = space.HartReferenceRank(items);
+                if (space.RankHart(items) != hart) throw new InvalidOperationException("Wrong packed Hart ID.");
+                space.UnrankHart(hart, copy);
+                CheckInverse(items, copy);
+                space.HartReferenceUnrank(hart, copy);
+                CheckInverse(items, copy);
                 var lex = space.RankDictionary(items);
+                if (space.RankByCounts(items) != lex) throw new InvalidOperationException("Count-based rank mismatch.");
+                space.UnrankByCounts(lex, copy);
+                CheckInverse(items, copy);
                 space.UnrankDictionary(lex, copy);
                 CheckInverse(items, copy);
                 if (iteration == 0 && (!lex.IsZero || !original.IsZero) ||
@@ -63,11 +72,13 @@ internal static class Audit
         do
         {
             BigInteger p = space.Rank(items);
-            BigInteger h = space.HartRank(items, false);
+            BigInteger h = space.HartReferenceRank(items);
             Record(pr, p, "Permuradix");
             Record(hart, h, "Hart");
-            if (space.RankDictionary(items) != count)
+            if (space.RankDictionary(items) != count || space.RankByCounts(items) != count)
                 throw new InvalidOperationException($"Wrong dictionary rank at {count}.");
+            space.UnrankByCounts(count, copy);
+            CheckInverse(items, copy);
             space.UnrankDictionary(count, copy);
             CheckInverse(items, copy);
             if (expected <= 24) Console.WriteLine($"{Text(items),-18} {p,10} {h,8} {count,12}");
@@ -75,17 +86,17 @@ internal static class Audit
             CheckInverse(items, copy);
             space.Unrank(p, copy);
             CheckInverse(items, copy);
-            space.HartUnrank(h, copy, false);
+            space.HartReferenceUnrank(h, copy);
             CheckInverse(items, copy);
-            if (space.HartRank(items, true) != h) throw new InvalidOperationException("Complement mismatch.");
-            space.HartUnrank(h, copy, true);
+            if (space.RankHart(items) != h) throw new InvalidOperationException("Wrong packed Hart ID.");
+            space.UnrankHart(h, copy);
             CheckInverse(items, copy);
             count++;
         } while (Next(items));
 
         if (count != expected || pr.Contains(false) || hart.Contains(false))
             throw new InvalidOperationException("Missing IDs.");
-        Console.WriteLine($"All three cover 0..{count - 1} once. Dictionary order and inverses verified.");
+        Console.WriteLine($"All three cover 0..{count - 1} once. Count-only dictionary order and inverses verified.");
     }
 
     private static void Record(bool[] seen, BigInteger id, string name)

@@ -3,19 +3,28 @@ using System.Numerics;
 
 internal static class Comparison
 {
-    public static void Run()
+    public static void Run(bool paired = false)
     {
         const int samples = 8192, rounds = 9;
         var random = new Random(4416);
         string pieces = "rnbqkbnrppppppppPPPPPPPPRNBQKBNR";
-        Console.WriteLine($".NET {Environment.Version}, median ns/op, {rounds} rounds of {samples} shuffles");
+        Console.WriteLine($".NET {Environment.Version}, {samples} shuffles per batch");
         Console.WriteLine($"PDEP hardware = {System.Runtime.Intrinsics.X86.Bmi2.X64.IsSupported}");
-        Console.WriteLine("                              Encode                             Decode");
-        Console.Write("                     PR     Hart   Hart*     Lex    Scan      PR    Hart   Hart*     Lex");
+        if (paired)
+        {
+            Console.WriteLine("Cakebread time / Hart time, 20 alternating pairs. Median [middle 50%].");
+            Console.WriteLine("                       Encode                Decode");
+        }
+        else
+        {
+            Console.WriteLine($"Median ns/op, {rounds} rounds");
+            Console.WriteLine("                              Encode                             Decode");
+            Console.Write("                     PR     Ref    Hart      Lex    Scan      PR     Ref    Hart     Lex");
 #if PROTOTYPE
-        Console.Write("    Original enc/dec");
+            Console.Write("    Original enc/dec");
 #endif
-        Console.WriteLine();
+            Console.WriteLine();
+        }
         foreach (var (label, inventory) in new[] {
             ("AABB", "AABB"), ("Tiles", "AAABBBCCCDDD"),
             ("4 B / 60 A", "BBBB" + new string('A', 60)),
@@ -48,29 +57,44 @@ internal static class Comparison
                     Validate(board, PermuradicSystem.FromPermuradic(items, pr[i]));
                 }
 #endif
-                hart[i] = space.HartRank(board, false);
+                hart[i] = space.HartReferenceRank(board);
                 lex[i] = space.RankDictionary(board);
-                if (hart[i] != space.HartRank(board, true)) throw new InvalidOperationException();
+                if (hart[i] != space.RankHart(board)) throw new InvalidOperationException();
                 space.UnrankDictionary(lex[i], buffer);
                 Validate(board, buffer);
                 space.UnrankByScan(pr[i], buffer);
                 Validate(board, buffer);
                 space.Unrank(pr[i], buffer);
                 Validate(board, buffer);
-                space.HartUnrank(hart[i], buffer, false);
+                space.HartReferenceUnrank(hart[i], buffer);
                 Validate(board, buffer);
-                space.HartUnrank(hart[i], buffer, true);
+                space.UnrankHart(hart[i], buffer);
                 Validate(board, buffer);
             }
+            void EncodeCakebread() { for (int i = 0; i < samples; i++) result[i] = space.Rank(boards[i]); }
+            void EncodeHart() { for (int i = 0; i < samples; i++) result[i] = space.RankHart(boards[i]); }
+            void DecodeCakebread() { for (int i = 0; i < samples; i++) space.Unrank(pr[i], buffer); }
+            void DecodeHart() { for (int i = 0; i < samples; i++) space.UnrankHart(hart[i], buffer); }
+            if (paired)
+            {
+                Console.WriteLine($"{label,-16}{Pair(EncodeCakebread, EncodeHart)}  {Pair(DecodeCakebread, DecodeHart)}");
+                if (inventory.Distinct().Count() == 2)
+                {
+                    void EncodeDictionary() { for (int i = 0; i < samples; i++) result[i] = space.RankDictionary(boards[i]); }
+                    void DecodeDictionary() { for (int i = 0; i < samples; i++) space.UnrankDictionary(lex[i], buffer); }
+                    Console.WriteLine($"  PR / wrapper  {Pair(EncodeCakebread, EncodeDictionary)}  {Pair(DecodeCakebread, DecodeDictionary)}");
+                }
+                continue;
+            }
             Action[] runs = [
-                () => { for (int i = 0; i < samples; i++) result[i] = space.Rank(boards[i]); },
-                () => { for (int i = 0; i < samples; i++) result[i] = space.HartRank(boards[i], false); },
-                () => { for (int i = 0; i < samples; i++) result[i] = space.HartRank(boards[i], true); },
+                EncodeCakebread,
+                () => { for (int i = 0; i < samples; i++) result[i] = space.HartReferenceRank(boards[i]); },
+                EncodeHart,
                 () => { for (int i = 0; i < samples; i++) result[i] = space.RankDictionary(boards[i]); },
                 () => { for (int i = 0; i < samples; i++) space.UnrankByScan(pr[i], buffer); },
-                () => { for (int i = 0; i < samples; i++) space.Unrank(pr[i], buffer); },
-                () => { for (int i = 0; i < samples; i++) space.HartUnrank(hart[i], buffer, false); },
-                () => { for (int i = 0; i < samples; i++) space.HartUnrank(hart[i], buffer, true); },
+                DecodeCakebread,
+                () => { for (int i = 0; i < samples; i++) space.HartReferenceUnrank(hart[i], buffer); },
+                DecodeHart,
                 () => { for (int i = 0; i < samples; i++) space.UnrankDictionary(lex[i], buffer); },
 #if PROTOTYPE
                 () => { for (int i = 0; i < samples; i++) result[i] = PermuradicSystem.ToPermuradic(boards[i]); },
@@ -91,8 +115,31 @@ internal static class Comparison
             foreach (var series in times) Console.Write($"{series.Order().ElementAt(rounds / 2),8:F0}");
             Console.WriteLine();
         }
+        if (paired) return;
         Console.WriteLine("PR = Cakebread order, Lex = dictionary order, Scan = v0.1 Cakebread decoder.");
-        Console.WriteLine("Hart* uses complementary digits to produce the same IDs as Hart.");
+        Console.WriteLine("Hart = packed Hart IDs with the same optimisations as PR. Ref = direct paper formula.");
+    }
+
+    private static string Pair(Action cakebread, Action hart)
+    {
+        static double Measure(Action run)
+        {
+            long start = Stopwatch.GetTimestamp();
+            run();
+            return Stopwatch.GetTimestamp() - start;
+        }
+        cakebread();
+        hart();
+        var ratios = new double[20];
+        for (int i = 0; i < ratios.Length; i += 2)
+        {
+            ratios[i] = Measure(cakebread) / Measure(hart);
+            double hartFirst = Measure(hart);
+            ratios[i + 1] = Measure(cakebread) / hartFirst;
+        }
+        Array.Sort(ratios);
+        double Midpoint(int i) => (ratios[i - 1] + ratios[i]) / 2;
+        return $"{Midpoint(10):F3} [{Midpoint(5):F3}, {Midpoint(15):F3}]";
     }
 
     private static void Validate(int[] expected, int[] actual)

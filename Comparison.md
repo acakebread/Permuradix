@@ -1,10 +1,37 @@
 # What is faster, and why?
 
-These are the original v0.1 measurements. See [v0.2 decoding](Decoding.md) for the new benchmark. The current program adds dictionary order, packs Cakebread digits together and retains the earlier decoder as the Scan column. To repeat the exact original experiment, use the v0.1.0 tag.
+## Matched optimisations in v0.2.1
+
+**No consistent speed or storage advantage emerged for Cakebread over Hart.** The [optimised Hart implementation](project/cli/HartComparison.cs) now uses the same symbol priority, slot masks, subset sums, 64-bit groups of digits and placement routine as Cakebread. It processes the groups in reverse significance and reverses the digit values with a single subtraction per group. These changes preserve the exact IDs from [Hart, Nelson and Forcade, §§3.1–3.2](https://bsg.byu.edu/docs/papers/enum3.pdf#page=3). The direct implementation stays in the tests as an independent reference.
+
+Median nanoseconds per operation on this machine, lower is faster. Each value is the median of three process medians, each with nine timed batches of 8,192 identical seeded shuffles per method. Release build, .NET 8.0.34, tiered compilation off, hardware bit deposit enabled. These are local C# implementations, and inputs, inventory preparation and validation of the results were outside the timer.
+
+| Inventory | Cakebread encode | Hart encode | Dictionary encode | Cakebread decode | Hart decode | Dictionary decode |
+|---|---:|---:|---:|---:|---:|---:|
+| 12 puzzle tiles | 107 | 106 | 124 | 130 | 128 | 235 |
+| Chess, empty squares last | 1,248 | 1,286 | 15,756 | 1,287 | 1,283 | 9,416 |
+| Chess, empty squares first | 983 | 975 | 16,901 | 1,283 | 1,249 | 10,038 |
+| 64 distinct symbols | 1,449 | 1,471 | 1,179 | 4,170 | 4,237 | 4,083 |
+
+An additional back-to-back test used 20 paired batches, alternating which method ran first. With empty squares last, median Cakebread/Hart time ratios were 0.995 for encoding and 0.971 for decoding. With empty squares first they were 1.007 and 1.019. Small differences can change with run order and the inventory. The large advantage over our dictionary implementation on chess comes from amortising wide arithmetic across several digits, while dictionary order repeatedly updates a large count at individual squares.
+
+The [README](README.md) has the build commands. Run `bench` for the timings or `bench paired` for ratios. In the paired output, PR / wrapper compares Cakebread with the C# dictionary shortcut that calls it for binary inputs. This is a control for call overhead and timing noise.
+
+## What dictionary order means
+
+It means sorting the distinct arrangements as words. AABC has 12 arrangements. A leads six of them (IDs 0–5), B leads three (6–8), and C leads three (9–11). For BACA, skip the six A-first words. Within the B block, BAAC precedes BACA. Its rank is 6 + 1 = 7. The [dictionary decoder](Decoding.md) reverses the calculation directly from counts, without storing the words.
+
+The [C# dictionary code](project/cli/DictionaryOrder.cs) reuses Cakebread for at most two types because the orders coincide, and uses Lehmer digits when all symbols differ. The general count-based method works on its own. The [audit](project/cli/Audit.cs) bypasses both shortcuts and compares every count-only rank and inverse against an independent next-permutation traversal. The JavaScript dictionary class uses counts for all inputs.
+
+All three orders require the same known inventory and use exactly the same number of IDs. The 12-tile test covered every ID from 0 through 369,599 exactly once. Dictionary order makes every common prefix a contiguous interval. Cakebread and Hart can index positions by piece type and do less wide arithmetic for repeated symbols.
+
+## Earlier v0.1 comparison
+
+The following results predate matched batching. See [v0.2 decoding](Decoding.md) for the intermediate version. To repeat the original experiment, use the v0.1.0 tag.
 
 **The original C# prototype is slower in both directions.** Its mathematical shortcut is useful for encoding sparse symbols. The prepared version keeps the same IDs and removes repeated grouping, factorials, filtered arrays and list insertions. The shortcut also works with Hart’s numbering. There is no general winner for speed or simplicity.
 
-## A fair comparison of the formulas
+### Original timing of the formulas
 
 The following measurements are nanoseconds per operation. Lower is faster. Each entry is the median of three separate benchmark runs, each reporting the median of nine timed batches of 8,192 arrangements. These are local .NET 8.0.34 Release measurements with tiered compilation off. They measure these C# implementations. I did not run the researchers’ own software.
 
