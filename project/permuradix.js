@@ -232,6 +232,34 @@ class Permuradix {
     return id;
   }
 
+  // Literal inverse of the Hart digit convention: occupied slots precede
+  // empty slots, and the first symbol group is the least significant digit.
+  hartUnrank(id) {
+    if (typeof id !== "bigint" || id < 0n || id >= this.size) throw new RangeError("Invalid Hart ID.");
+    const result = Array(this.length).fill(this.#groups[0]?.symbol);
+    let available = Array.from({ length: this.length }, (_, i) => i);
+    for (let g = this.#groups.length - 1; g > 0; g--) {
+      const { count, radix, symbol } = this.#groups[g];
+      let digit = id % radix;
+      id /= radix;
+      let left = count;
+      const unchosen = [];
+      for (let p = 0; p < available.length; p++) {
+        const firstBlock = left ? Permuradix.#choose[available.length - p - 1][left - 1] : 0n;
+        if (left && digit < firstBlock) {
+          result[available[p]] = symbol;
+          left--;
+        } else {
+          digit -= firstBlock;
+          unchosen.push(available[p]);
+        }
+      }
+      if (left || digit) throw new Error("Hart inverse failed.");
+      available = unchosen;
+    }
+    return result.join("");
+  }
+
   unrank(id) {
     if (typeof id !== "bigint" || id < 0n || id >= this.size) {
       throw new RangeError("Expected a BigInt from 0 to " + (this.size - 1n) + ".");

@@ -122,10 +122,13 @@
   </dialog>
   <dialog id="benchmarkDialog">
     <div class="heading"><h2>Codec benchmark</h2><button type="button" class="bare square dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
-    <label for="benchmarkInventory">Inventory to benchmark</label>
+    <p>Compare direct access on the same shuffled arrangements. Each method ranks and decodes every sample.</p>
+    <label for="benchmarkInventory">Inventory (1–64 symbols)</label>
     <input id="benchmarkInventory" value="rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR" spellcheck="false" autocomplete="off">
-    <p id="benchmarkStatus">The same prepared arrangements will be ranked and unranked by each browser codec.</p>
-    <button id="runBenchmark" class="primary">Run benchmark</button>
+    <div class="benchmarkControls"><label for="benchmarkCount">Arrangements per round</label><select id="benchmarkCount"><option value="2048">2,048 · quick</option><option value="8192" selected>8,192 · standard</option><option value="32768">32,768 · extended</option></select></div>
+    <div class="benchmarkActions"><button id="runBenchmark" class="primary">Run comparison</button><span id="benchmarkStatus" role="status">Ready</span></div>
+    <progress id="benchmarkProgress" max="100" value="0" hidden></progress>
+    <ol id="benchmarkLog" class="benchmarkLog" aria-label="Benchmark activity" hidden></ol>
     <div id="benchmarkResults" class="benchmarkResults" hidden></div>
   </dialog>
   <dialog id="about">

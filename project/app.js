@@ -29,61 +29,156 @@ let mode, config, space, cakebread, dictionary, current, id, selected, palette;
 let solution, timer, batchStarted = false;
 const proofCache = new Map();
 
-function benchmark(inventory) {
-  const count = 2048;
-  const samples = [];
-  let state = inventory;
-  for (let i = 0; i < count; i++) {
-    const a = [...state];
-    for (let j = a.length - 1; j > 0; j--) {
-      const k = (i * 131 + j * 17) % (j + 1);
-      [a[j], a[k]] = [a[k], a[j]];
-    }
-    samples.push(a.join(""));
-    state = a.join("");
-  }
-  const pr = new Permuradix(inventory), lex = new DictionaryOrder(inventory);
-  const measure = (name, codec) => {
-    const t = performance.now();
-    let checksum = 0n;
-    for (const text of samples) {
-      const n = codec.rank(text);
-      checksum ^= n;
-      if (codec.unrank(n) !== text) throw new Error(name + " round trip failed");
-    }
-    const elapsed = performance.now() - t;
-    return { name, ms: elapsed, ns: elapsed * 1e6 / count, checksum };
+let benchmarkRunning = false, benchmarkSink = 0;
+const benchmarkYield = () => new Promise(resolve => setTimeout(resolve, 0));
+
+function benchmarkLog(message) {
+  const item = document.createElement("li");
+  item.textContent = message;
+  $("benchmarkLog").append(item);
+  $("benchmarkLog").scrollTop = $("benchmarkLog").scrollHeight;
+}
+
+function benchmarkSamples(inventory, count) {
+  let seed = 0x48a53d17;
+  const next = () => {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    return seed >>> 0;
   };
-  const rows = [measure("Permuradix / Cakebread", pr), measure("Lexicographic dictionary", lex)];
-  const hartStart = performance.now();
-  let hartChecksum = 0n;
-  for (const text of samples) hartChecksum ^= pr.hartRank(text);
-  const hartMs = performance.now() - hartStart;
-  rows.push({ name: "Hart-compatible rank", ms: hartMs, ns: hartMs * 1e6 / count, checksum: hartChecksum });
-  return { count, rows };
+  const original = [...inventory], samples = [];
+  for (let i = 0; i < count; i++) {
+    const items = original.slice();
+    for (let j = items.length - 1; j > 0; j--) {
+      const k = next() % (j + 1);
+      [items[j], items[k]] = [items[k], items[j]];
+    }
+    samples.push(items.join(""));
+  }
+  return samples;
+}
+
+function benchmarkResults(rows, count, rounds, bits) {
+  const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  const summary = rows.map(row => ({
+    name: row.name,
+    rank: median(row.rank) * 1e6 / count,
+    decode: median(row.decode) * 1e6 / count
+  }));
+  const best = summary[0];
+  const relative = value => value >= 1 ? `${value.toFixed(2)}× faster` : `${(1 / value).toFixed(2)}× slower`;
+  const container = $("benchmarkResults");
+  container.replaceChildren();
+  const headline = document.createElement("div");
+  headline.className = "benchmarkHeadline";
+  headline.textContent = `Permuradix vs literal Hart: ${relative((summary[1].rank + summary[1].decode) / (best.rank + best.decode))} round trip`;
+  container.append(headline);
+  const detail = document.createElement("p");
+  detail.textContent = `${count.toLocaleString()} identical arrangements · ${rounds} timed rounds · ${bits} bit ID space · lower is faster`;
+  container.append(detail);
+  const table = document.createElement("table");
+  table.innerHTML = "<thead><tr><th>Codec</th><th>Rank</th><th>Decode</th><th>Round trip</th><th>vs PR</th></tr></thead>";
+  const body = document.createElement("tbody");
+  for (const row of summary) {
+    const tr = document.createElement("tr");
+    const total = row.rank + row.decode;
+    for (const value of [row.name, Math.round(row.rank).toLocaleString(), Math.round(row.decode).toLocaleString(), Math.round(total).toLocaleString(), `${(total / (best.rank + best.decode)).toFixed(2)}×`]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      tr.append(cell);
+    }
+    body.append(tr);
+  }
+  table.append(body);
+  container.append(table);
+  const note = document.createElement("p");
+  note.textContent = "Times are ns per arrangement. Hart uses the literal occupied-first scan and its inverse; Dictionary uses prefix counts. Each codec was prepared once. Ranking and decoding were timed separately, with correctness checked before timing. Results depend on this browser and inventory.";
+  container.append(note);
+  container.hidden = false;
+}
+
+async function runBenchmark() {
+  if (benchmarkRunning) return;
+  const inventory = $("benchmarkInventory").value;
+  const symbols = [...inventory];
+  if (!symbols.length || symbols.length > 64) {
+    $("benchmarkStatus").textContent = "Enter between 1 and 64 Unicode symbols.";
+    return;
+  }
+  benchmarkRunning = true;
+  $("runBenchmark").disabled = true;
+  $("benchmarkInventory").disabled = true;
+  $("benchmarkCount").disabled = true;
+  $("benchmarkResults").hidden = true;
+  const log = $("benchmarkLog"), progress = $("benchmarkProgress"), status = $("benchmarkStatus");
+  log.replaceChildren(); log.hidden = false; progress.value = 0; progress.hidden = false;
+  try {
+    const count = Number($("benchmarkCount").value), rounds = 3;
+    const pr = new Permuradix(inventory), lex = new DictionaryOrder(inventory);
+    const rows = [
+      { name: "Permuradix", rankFn: text => pr.rank(text), decodeFn: id => pr.unrank(id), rank: [], decode: [] },
+      { name: "Hart 2012 literal", rankFn: text => pr.hartRank(text), decodeFn: id => pr.hartUnrank(id), rank: [], decode: [] },
+      { name: "Dictionary", rankFn: text => lex.rank(text), decodeFn: id => lex.unrank(id), rank: [], decode: [] }
+    ];
+    benchmarkLog(`Preparing ${count.toLocaleString()} shuffled arrangements from ${symbols.length} symbols (${pr.bits} bit IDs).`);
+    await benchmarkYield();
+    const samples = benchmarkSamples(inventory, count);
+    const totalSteps = rows.length * (1 + rounds * 2);
+    let steps = 0;
+    for (const row of rows) {
+      status.textContent = `Verifying ${row.name}…`;
+      row.ids = [];
+      for (let i = 0; i < count; i += 256) {
+        for (let j = i; j < Math.min(i + 256, count); j++) {
+          const id = row.rankFn(samples[j]);
+          if (row.decodeFn(id) !== samples[j]) throw new Error(`${row.name} failed at sample ${j + 1}`);
+          row.ids.push(id);
+        }
+        await benchmarkYield();
+      }
+      progress.value = ++steps / totalSteps * 100;
+      benchmarkLog(`${row.name}: ${count.toLocaleString()} round trips verified.`);
+    }
+    for (let round = 0; round < rounds; round++) {
+      benchmarkLog(`Timed round ${round + 1}/${rounds} started.`);
+      for (const row of round % 2 ? [...rows].reverse() : rows) {
+        for (const operation of ["rank", "decode"]) {
+          status.textContent = `Round ${round + 1}/${rounds} · ${row.name} · ${operation}…`;
+          let elapsed = 0, sink = 0;
+          for (let i = 0; i < count; i += 256) {
+            const end = Math.min(i + 256, count), started = performance.now();
+            if (operation === "rank") {
+              for (let j = i; j < end; j++) sink ^= Number(row.rankFn(samples[j]) & 255n);
+            } else {
+              for (let j = i; j < end; j++) sink ^= row.decodeFn(row.ids[j]).length;
+            }
+            elapsed += performance.now() - started;
+            progress.value = (steps + (end / count)) / totalSteps * 100;
+            await benchmarkYield();
+          }
+          benchmarkSink ^= sink;
+          row[operation].push(elapsed);
+          progress.value = ++steps / totalSteps * 100;
+          benchmarkLog(`${row.name} ${operation}: ${(elapsed * 1e6 / count).toFixed(0)} ns/item`);
+        }
+      }
+    }
+    benchmarkResults(rows, count, rounds, pr.bits);
+    status.textContent = "Complete · all methods verified";
+    benchmarkLog("Comparison complete. Median timings shown below.");
+  } catch (error) {
+    status.textContent = error.message;
+    benchmarkLog(`Stopped: ${error.message}`);
+  } finally {
+    benchmarkRunning = false;
+    $("runBenchmark").disabled = false;
+    $("benchmarkInventory").disabled = false;
+    $("benchmarkCount").disabled = false;
+  }
 }
 
 function showBenchmark() {
-  const dialog = $("benchmarkDialog"), results = $("benchmarkResults"), status = $("benchmarkStatus");
-  results.hidden = true;
-  const inventory = $("benchmarkInventory").value;
-  if (!inventory || [...inventory].length > 64) {
-    status.textContent = "Enter between 1 and 64 Unicode symbols.";
-    dialog.showModal();
-    return;
-  }
-  status.textContent = `Running the same 2,048 arrangements from ${inventory.length}-symbol inventory…`;
-  dialog.showModal();
-  setTimeout(() => {
-    try {
-      const result = benchmark(inventory);
-      results.innerHTML = "<table><thead><tr><th>Approach</th><th>Work</th><th>ns / arrangement</th></tr></thead><tbody>" +
-        result.rows.map(row => `<tr><td>${row.name}</td><td>${row.name === "Hart-compatible rank" ? "rank only" : "rank + unrank + round-trip check"}</td><td>${row.ns.toFixed(0)}</td></tr>`).join("") +
-        "</tbody></table><small>All rows used the same prepared inventory and input arrangements. Hart decoding is not included because the browser currently has no independent Hart unrank implementation.</small>";
-      results.hidden = false;
-      status.textContent = `Completed ${result.count.toLocaleString()} verified arrangements for ${inventory.length} symbols.`;
-    } catch (error) { status.textContent = error.message; }
-  }, 20);
+  const dialog = $("benchmarkDialog");
+  if (!dialog.open) dialog.showModal();
 }
 
 function miniature(text) {
@@ -435,7 +530,7 @@ $("customForm").onsubmit = event => {
 for (const button of document.querySelectorAll("nav button")) button.onclick = () => chooseMode(button.dataset.mode);
 for (const button of document.querySelectorAll(".dismiss")) button.onclick = () => button.closest("dialog").close();
 $("benchmark").onclick = showBenchmark;
-$("runBenchmark").onclick = showBenchmark;
+$("runBenchmark").onclick = runBenchmark;
 $("learn").onclick = () => $("about").showModal();
 $("cakebreadOrder").onclick = () => { selectOrder(false); setBoard(current); };
 $("dictionaryOrder").onclick = () => { selectOrder(true); setBoard(current); };

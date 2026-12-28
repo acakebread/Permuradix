@@ -87,6 +87,8 @@ for (let length = 1; length <= 64; length++) {
     for (const id of [0n, space.size / 7n, space.size / 2n, space.size - 1n]) {
       const word = space.unrank(id);
       assert.equal(space.rank(word), id);
+      const hart = space.hartRank(word);
+      assert.equal(space.hartUnrank(hart), word);
       assert.deepEqual([...word].sort(), symbols.slice().sort());
     }
   }
