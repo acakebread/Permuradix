@@ -75,6 +75,18 @@ function benchmarkResults(rows, count, rounds, bits) {
   const detail = document.createElement("p");
   detail.textContent = `${count.toLocaleString()} identical arrangements · ${rounds} timed rounds · ${bits} bit ID space · lower is faster`;
   container.append(detail);
+  const chart = document.createElement("div");
+  chart.className = "benchmarkChart";
+  const maximum = Math.max(...summary.map(row => row.rank + row.decode));
+  for (const row of summary) {
+    const line = document.createElement("div"), label = document.createElement("span");
+    const track = document.createElement("div"), fill = document.createElement("span"), value = document.createElement("b");
+    line.className = "benchmarkChartRow"; track.className = "benchmarkTrack";
+    label.textContent = row.name; fill.style.width = `${Math.max(3, (row.rank + row.decode) / maximum * 100)}%`;
+    value.textContent = `${((row.rank + row.decode) / (best.rank + best.decode)).toFixed(2)}×`;
+    track.append(fill); line.append(label, track, value); chart.append(line);
+  }
+  container.append(chart);
   const table = document.createElement("table");
   table.innerHTML = "<thead><tr><th>Codec</th><th>Rank</th><th>Decode</th><th>Round trip</th><th>vs PR</th></tr></thead>";
   const body = document.createElement("tbody");
@@ -94,6 +106,14 @@ function benchmarkResults(rows, count, rounds, bits) {
   note.textContent = "Times are ns per arrangement. Hart uses the literal occupied-first scan and its inverse; Dictionary uses prefix counts. Each codec was prepared once. Ranking and decoding were timed separately, with correctness checked before timing. Results depend on this browser and inventory.";
   container.append(note);
   container.hidden = false;
+  requestAnimationFrame(() => { $("benchmarkDialog").scrollTop = $("benchmarkDialog").scrollHeight; });
+}
+
+function benchmarkStage(name, fraction, phase) {
+  const stage = $("benchmarkStages").querySelector(`[data-stage="${name}"]`);
+  if (!stage) return;
+  stage.querySelector(".benchmarkTrack span").style.width = `${Math.max(0, Math.min(100, fraction * 100))}%`;
+  stage.querySelector("em").textContent = phase;
 }
 
 async function runBenchmark() {
@@ -110,14 +130,23 @@ async function runBenchmark() {
   $("benchmarkCount").disabled = true;
   $("benchmarkResults").hidden = true;
   const log = $("benchmarkLog"), progress = $("benchmarkProgress"), status = $("benchmarkStatus");
-  log.replaceChildren(); log.hidden = false; progress.value = 0; progress.hidden = false;
+  log.replaceChildren(); log.hidden = false; log.classList.remove("finished"); progress.value = 0; progress.hidden = false;
+  const stages = $("benchmarkStages");
+  stages.replaceChildren(); stages.hidden = false;
+  for (const [key, label] of [["pr", "Permuradix"], ["hart", "Hart literal"], ["lex", "Dictionary"]]) {
+    const stage = document.createElement("div");
+    stage.className = "benchmarkStage"; stage.dataset.stage = key;
+    const title = document.createElement("strong"), track = document.createElement("div"), fill = document.createElement("span"), phase = document.createElement("em");
+    title.textContent = label; track.className = "benchmarkTrack"; phase.textContent = "Waiting";
+    track.append(fill); stage.append(title, track, phase); stages.append(stage);
+  }
   try {
     const count = Number($("benchmarkCount").value), rounds = 3;
     const pr = new Permuradix(inventory), lex = new DictionaryOrder(inventory);
     const rows = [
-      { name: "Permuradix", rankFn: text => pr.rank(text), decodeFn: id => pr.unrank(id), rank: [], decode: [] },
-      { name: "Hart 2012 literal", rankFn: text => pr.hartRank(text), decodeFn: id => pr.hartUnrank(id), rank: [], decode: [] },
-      { name: "Dictionary", rankFn: text => lex.rank(text), decodeFn: id => lex.unrank(id), rank: [], decode: [] }
+      { key: "pr", name: "Permuradix", rankFn: text => pr.rank(text), decodeFn: id => pr.unrank(id), rank: [], decode: [] },
+      { key: "hart", name: "Hart 2012 literal", rankFn: text => pr.hartRank(text), decodeFn: id => pr.hartUnrank(id), rank: [], decode: [] },
+      { key: "lex", name: "Dictionary", rankFn: text => lex.rank(text), decodeFn: id => lex.unrank(id), rank: [], decode: [] }
     ];
     benchmarkLog(`Preparing ${count.toLocaleString()} shuffled arrangements from ${symbols.length} symbols (${pr.bits} bit IDs).`);
     await benchmarkYield();
@@ -133,10 +162,12 @@ async function runBenchmark() {
           if (row.decodeFn(id) !== samples[j]) throw new Error(`${row.name} failed at sample ${j + 1}`);
           row.ids.push(id);
         }
+        benchmarkStage(row.key, (i + 256) / count / (1 + rounds * 2), "Verifying");
         await benchmarkYield();
       }
       progress.value = ++steps / totalSteps * 100;
       benchmarkLog(`${row.name}: ${count.toLocaleString()} round trips verified.`);
+      benchmarkStage(row.key, 1 / (1 + rounds * 2), "Verified");
     }
     for (let round = 0; round < rounds; round++) {
       benchmarkLog(`Timed round ${round + 1}/${rounds} started.`);
@@ -153,6 +184,7 @@ async function runBenchmark() {
             }
             elapsed += performance.now() - started;
             progress.value = (steps + (end / count)) / totalSteps * 100;
+            benchmarkStage(row.key, (1 + round * 2 + (operation === "decode" ? 1 : 0) + end / count) / (1 + rounds * 2), `${operation} · round ${round + 1}`);
             await benchmarkYield();
           }
           benchmarkSink ^= sink;
@@ -164,7 +196,9 @@ async function runBenchmark() {
     }
     benchmarkResults(rows, count, rounds, pr.bits);
     status.textContent = "Complete · all methods verified";
+    for (const row of rows) benchmarkStage(row.key, 1, "Complete");
     benchmarkLog("Comparison complete. Median timings shown below.");
+    log.classList.add("finished");
   } catch (error) {
     status.textContent = error.message;
     benchmarkLog(`Stopped: ${error.message}`);
