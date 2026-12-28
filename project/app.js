@@ -29,6 +29,58 @@ let mode, config, space, cakebread, dictionary, current, id, selected, palette;
 let solution, timer, batchStarted = false;
 const proofCache = new Map();
 
+function benchmark() {
+  const inventory = start;
+  const count = 2048;
+  const samples = [];
+  let state = inventory;
+  for (let i = 0; i < count; i++) {
+    const a = [...state];
+    for (let j = a.length - 1; j > 0; j--) {
+      const k = (i * 131 + j * 17) % (j + 1);
+      [a[j], a[k]] = [a[k], a[j]];
+    }
+    samples.push(a.join(""));
+    state = a.join("");
+  }
+  const pr = new Permuradix(inventory), lex = new DictionaryOrder(inventory);
+  const measure = (name, codec) => {
+    const t = performance.now();
+    let checksum = 0n;
+    for (const text of samples) {
+      const n = codec.rank(text);
+      checksum ^= n;
+      if (codec.unrank(n) !== text) throw new Error(name + " round trip failed");
+    }
+    const elapsed = performance.now() - t;
+    return { name, ms: elapsed, ns: elapsed * 1e6 / count, checksum };
+  };
+  const rows = [measure("Permuradix / Cakebread", pr), measure("Lexicographic dictionary", lex)];
+  const hartStart = performance.now();
+  let hartChecksum = 0n;
+  for (const text of samples) hartChecksum ^= pr.hartRank(text);
+  const hartMs = performance.now() - hartStart;
+  rows.push({ name: "Hart-compatible rank", ms: hartMs, ns: hartMs * 1e6 / count, checksum: hartChecksum });
+  return { count, rows };
+}
+
+function showBenchmark() {
+  const dialog = $("benchmarkDialog"), results = $("benchmarkResults"), status = $("benchmarkStatus");
+  results.hidden = true;
+  status.textContent = "Running the same 2,048 shuffled chess arrangements through each codec…";
+  dialog.showModal();
+  setTimeout(() => {
+    try {
+      const result = benchmark();
+      results.innerHTML = "<table><thead><tr><th>Approach</th><th>Work</th><th>ns / arrangement</th></tr></thead><tbody>" +
+        result.rows.map(row => `<tr><td>${row.name}</td><td>${row.name === "Hart-compatible rank" ? "rank only" : "rank + unrank + round-trip check"}</td><td>${row.ns.toFixed(0)}</td></tr>`).join("") +
+        "</tbody></table><small>All rows used the same prepared inventory and input arrangements. Hart decoding is not included because the browser currently has no independent Hart unrank implementation.</small>";
+      results.hidden = false;
+      status.textContent = `Completed ${result.count.toLocaleString()} verified arrangements.`;
+    } catch (error) { status.textContent = error.message; }
+  }, 20);
+}
+
 function miniature(text) {
   const row = document.createElement("span");
   row.className = "mini";
@@ -377,6 +429,8 @@ $("customForm").onsubmit = event => {
 
 for (const button of document.querySelectorAll("nav button")) button.onclick = () => chooseMode(button.dataset.mode);
 for (const button of document.querySelectorAll(".dismiss")) button.onclick = () => button.closest("dialog").close();
+$("benchmark").onclick = showBenchmark;
+$("runBenchmark").onclick = showBenchmark;
 $("learn").onclick = () => $("about").showModal();
 $("cakebreadOrder").onclick = () => { selectOrder(false); setBoard(current); };
 $("dictionaryOrder").onclick = () => { selectOrder(true); setBoard(current); };

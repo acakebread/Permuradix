@@ -37,7 +37,7 @@
         <button data-mode="puzzle"><svg><use href="#tiles"/></svg>Tile puzzle</button>
         <button data-mode="chess"><svg><use href="#chess"/></svg>Chessboard</button>
       </nav>
-      <button id="learn" class="outline"><svg><use href="#book"/></svg>How it works</button>
+      <div class="actions"><button id="benchmark" class="outline">Benchmark</button><button id="learn" class="outline"><svg><use href="#book"/></svg>How it works</button></div>
     </div>
   </header>
   <main class="shell">
@@ -119,6 +119,12 @@
       <small id="customError" role="alert"></small>
       <div class="actions"><button type="button" class="outline dismiss">Cancel</button><button class="primary" type="submit">Apply</button></div>
     </form>
+  </dialog>
+  <dialog id="benchmarkDialog">
+    <div class="heading"><h2>Codec benchmark</h2><button type="button" class="bare square dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+    <p id="benchmarkStatus">The same prepared arrangements will be ranked and unranked by each browser codec.</p>
+    <button id="runBenchmark" class="primary">Run benchmark</button>
+    <div id="benchmarkResults" class="benchmarkResults" hidden></div>
   </dialog>
   <dialog id="about">
     <div class="heading"><h2>How it works</h2><button class="bare square dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
